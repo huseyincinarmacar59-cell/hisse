@@ -46,6 +46,7 @@ DEFAULTS = {
     "maxChase": 4.0,     # 5 dakikada bundan fazla fırlamışsa kovalama
     "newsBoost": True,   # haber desteği açık/kapalı
     "cooldownMin": 10,   # sattıktan sonra aynı hisseye kaç dakika dokunma
+    "always": False,     # SÜREKLİ MOD: boş yer varsa radardaki en iyi adayı al (VWAP/hacim şartı aranmaz)
     # çıkış
     "tp": 0.8, "sl": 0.4, "trailStart": 0.3, "trail": 0.25, "maxHoldMin": 15,
     # para
@@ -256,6 +257,16 @@ class Series:
                 "vwap": vwap, "above": p > vwap, "price": p}
 
 
+def is_candidate(m, news_score=0, conf=None):
+    """Sürekli mod için gevşek şart: yükseliyor, son dakika da yukarı, haber kötü değil, aşırı fırlamamış."""
+    conf = conf or cfg
+    if not m:
+        return False
+    if conf.get("newsBoost", True) and news_score <= -2:
+        return False
+    return m["ret5"] > 0.05 and m["ret1"] >= 0 and m["ret5"] <= float(conf["maxChase"]) and m["vr"] >= 0.8
+
+
 def evaluate(m, news_score=0, conf=None):
     """İvme puanı (1-5) + haber bonusu. Döner: (al_mı, toplam_puan, ivme_puanı, açıklama)."""
     conf = conf or cfg
@@ -420,7 +431,10 @@ def step():
         m = s.metrics(last_done, d["price"])
         ns_ = news_score_for(sym)
         ok, total, mom, why = evaluate(m, ns_)
-        state["radar"][sym] = {"symbol": sym, "price": d["price"],
+        cand = is_candidate(m, ns_)
+        if not ok and cand and cfg.get("always"):
+            why = "ADAY"
+        state["radar"][sym] = {"symbol": sym, "price": d["price"], "cand": cand,
                                "ret1": m["ret1"] if m else 0, "ret5": m["ret5"] if m else 0,
                                "vr": m["vr"] if m else 0, "above": m["above"] if m else False,
                                "news": ns_, "score": total, "mom": mom, "why": why, "signal": ok, "time": now_ms()}
@@ -428,6 +442,19 @@ def step():
             txt = f"İvme %{m['ret5']:.2f}/5dk · hacim {m['vr']:.1f}x" + (f" · haber +{ns_}" if ns_ > 0 else "")
             buy(sym, d["price"], txt, total)
     state["scans"] += 1
+
+    # 3b) SÜREKLİ MOD: boş yer varsa en iyi adayları al (turda en fazla 2)
+    if cfg.get("always") and state["running"] and state["market_open"]:
+        fresh_cut = now_ms() - 45000
+        cands = [r for r in state["radar"].values()
+                 if r.get("cand") and r["time"] >= fresh_cut and r["symbol"] not in wallet["positions"]
+                 and cooldown.get(r["symbol"], 0) <= time.time()]
+        cands.sort(key=lambda r: (r["score"], r["ret5"]), reverse=True)
+        for r in cands[:2]:
+            if len(wallet["positions"]) >= int(cfg["maxPos"]):
+                break
+            txt = f"Sürekli mod · %{r['ret5']:.2f}/5dk · hacim {r['vr']:.1f}x" + (f" · haber +{r['news']}" if r["news"] > 0 else "")
+            buy(r["symbol"], r["price"], txt, r["score"])
 
     # 4) pozisyonlar
     if wallet["positions"]:
@@ -507,6 +534,8 @@ def backtest(days, conf):
                 continue
             m = s.metrics(i)
             ok, total, mom, why = evaluate(m, 0, conf2)
+            if not ok and conf2.get("always") and is_candidate(m, 0, conf2):
+                ok = True
             if ok:
                 fill = s.c[i] * (1 + sp)
                 cash -= amount
@@ -603,6 +632,8 @@ class Handler(BaseHTTPRequestHandler):
                         pass
             if "newsBoost" in body:
                 cfg["newsBoost"] = bool(body["newsBoost"])
+            if "always" in body:
+                cfg["always"] = bool(body["always"])
             if "watchlist" in body:
                 wl = body["watchlist"]
                 if isinstance(wl, str):

@@ -172,6 +172,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 .rrow.sig{background:linear-gradient(90deg,rgba(62,230,160,.09),transparent 70%);box-shadow:inset 2px 0 0 var(--g)}
 .rrow .why{font-size:11px;color:var(--mu2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rrow.sig .why{color:var(--g);font-weight:600;letter-spacing:.04em}
+.rrow.cand .why{color:var(--ice);font-weight:600;letter-spacing:.04em}
 .rrow .n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
 .vw{font-family:var(--mono);font-size:10px;text-align:center;color:var(--mu2)}.vw.on{color:var(--g)}
 .meter{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden}
@@ -314,6 +315,13 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
   <section class="view" id="v-set">
     <div class="card" style="margin-top:22px">
       <div class="ch"><h3>Bot kuralları</h3><span class="meta">kaydedince anında uygulanır</span></div>
+      <div class="bt-top" style="border-bottom:1px solid var(--hair)">
+        <span style="font-size:13px;color:var(--mu)">Hazır ayar:</span>
+        <button class="btn sm" data-preset="safe">Temkinli</button>
+        <button class="btn sm" data-preset="normal">Normal</button>
+        <button class="btn sm" data-preset="aggr">Agresif · sürekli al-sat</button>
+        <span class="bt-msg">Seçince alanlar dolar, sonra Kaydet'e bas.</span>
+      </div>
       <div class="sgrid">
         <div class="sec">GİRİŞ · NE ZAMAN ALSIN</div>
         <div class="f"><label>İvme eşiği (% / 5 dk)</label><input type="number" id="sMomThr" step="0.05" min="0.05"><small>Son 5 dakikada en az bu kadar yükselmiş olmalı.</small></div>
@@ -321,7 +329,9 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
         <div class="f"><label>Alım puanı eşiği</label><input type="number" id="sBuyScore" step="0.1" min="1" max="7"><small>İvme puanı (1–5) + haber bonusu (0–2) bunu geçmeli.</small></div>
         <div class="f"><label>Kovalama sınırı (% / 5 dk)</label><input type="number" id="sMaxChase" step="0.5" min="0.5"><small>Bundan fazla fırlamışsa geç kalınmıştır, alma.</small></div>
         <div class="f"><label>Tekrar alma bekleme (dk)</label><input type="number" id="sCooldown" step="1" min="0"><small>Sattıktan sonra aynı hisseye bu süre dokunmaz.</small></div>
+        <div class="f chk"><label>Sürekli mod</label><label class="toggle"><input type="checkbox" id="sAlways"><span></span>Açık</label><small>Boş yer olduğu sürece radardaki en iyi adayı alır (VWAP/hacim şartı aranmaz). Çok işlem yapar.</small></div>
         <div class="f chk"><label>Haber desteği</label><label class="toggle"><input type="checkbox" id="sNews"><span></span>Açık</label><small>Olumlu haber +1/+2 puan, olumsuz haber alımı engeller.</small></div>
+        <div class="f"></div><div class="f"></div>
         <div class="sec">ÇIKIŞ · NE ZAMAN SATSIN</div>
         <div class="f"><label>Kâr al (%)</label><input type="number" id="sTp" step="0.05" min="0.05"><small>Bu kâra ulaşınca satar.</small></div>
         <div class="f"><label>Zarar kes (%)</label><input type="number" id="sSl" step="0.05" min="0.05"><small>Bu zarara düşünce satar.</small></div>
@@ -423,7 +433,7 @@ function renderRadar(){
   if(!r.length){$("radarList").innerHTML='<div class="empty">Dakikalık veriler toplanıyor</div>';return}
   const max=Math.max(+S.buyScore||2.5,5);
   $("radarList").innerHTML=`<div class="rrow head"><span>HİSSE</span><span>DURUM</span><span style="text-align:right">FİYAT</span><span style="text-align:right">5 DK</span><span style="text-align:right">HACİM</span><span style="text-align:center">VWAP</span><span style="text-align:center">HBR</span><span style="text-align:right">PUAN</span></div>`+
-  r.map(x=>`<div class="rrow${x.signal?" sig":""}"><span class="sym">${esc(x.symbol)}</span><span class="why">${esc(x.why)}</span>
+  r.map(x=>`<div class="rrow${x.signal?" sig":x.why==="ADAY"?" cand":""}"><span class="sym">${esc(x.symbol)}</span><span class="why">${esc(x.why)}</span>
     <span class="n">${x.price.toFixed(2)}</span><span class="n ${cls(x.ret5)}">${pct(x.ret5)}</span><span class="n ${x.vr>=S.volMult?"up":""}">${x.vr.toFixed(1)}x</span>
     <span class="vw ${x.above?"on":""}">${x.above?"▲":"▼"}</span><span class="vw ${x.news>0?"on":""}" style="${x.news<0?"color:var(--r)":""}">${x.news?(x.news>0?"+":"")+x.news:"·"}</span>
     <span><div class="meter"><i style="width:${Math.min(100,x.score/max*100)}%"></i></div><div class="meter-l">${x.score.toFixed(1)} / ${(+S.buyScore).toFixed(1)}</div></span></div>`).join("");
@@ -538,9 +548,15 @@ function showBt(r){
 /* ============ AYARLAR ============ */
 const F={sMomThr:"momThr",sVolMult:"volMult",sBuyScore:"buyScore",sMaxChase:"maxChase",sCooldown:"cooldownMin",sTp:"tp",sSl:"sl",sHold:"maxHoldMin",
   sTrailStart:"trailStart",sTrail:"trail",sAmount:"amount",sMaxPos:"maxPos",sSpread:"spread",sStart:"startCash"};
-function fill(){for(const id in F)$(id).value=S[F[id]];$("sNews").checked=!!S.newsBoost;$("sWatch").value=(S.watchlist||[]).join(" ")}
+function fill(){for(const id in F)$(id).value=S[F[id]];$("sNews").checked=!!S.newsBoost;$("sAlways").checked=!!S.always;$("sWatch").value=(S.watchlist||[]).join(" ")}
 function read(){const o={};for(const id in F){const v=parseFloat($(id).value);if(!isNaN(v))o[F[id]]=v}
-  o.newsBoost=$("sNews").checked;o.watchlist=$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);return o}
+  o.newsBoost=$("sNews").checked;o.always=$("sAlways").checked;o.watchlist=$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);return o}
+const PRESETS={
+  safe:{momThr:.6,volMult:2.5,buyScore:3,maxChase:3,cooldownMin:15,tp:1,sl:.5,maxHoldMin:20,trailStart:.4,trail:.3,always:false},
+  normal:{momThr:.5,volMult:2,buyScore:2.5,maxChase:4,cooldownMin:10,tp:.8,sl:.4,maxHoldMin:15,trailStart:.3,trail:.25,always:false},
+  aggr:{momThr:.2,volMult:1.2,buyScore:1.5,maxChase:4,cooldownMin:3,tp:.4,sl:.3,maxHoldMin:8,trailStart:.2,trail:.15,always:true,maxPos:20}};
+document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{const p=PRESETS[b.dataset.preset];
+  for(const id in F)if(p[F[id]]!==undefined)$(id).value=p[F[id]];$("sAlways").checked=!!p.always;toast(b.textContent+" yüklendi, Kaydet'e bas")});
 $("btnSave").onclick=async()=>{const s=read();if(s.sl>=s.tp)toast("Not: zarar kes, kâr alınandan küçük olmalı");
   try{await api("/api/settings",s);toast("Kaydedildi");filled=false;poll()}catch(e){toast("Kaydedilemedi: "+e.message)}};
 $("btnStart").onclick=async()=>{try{await api("/api/start",{});log("Bot başlatıldı");hit(0,ICE,.8);poll()}catch(e){toast(e.message)}};
