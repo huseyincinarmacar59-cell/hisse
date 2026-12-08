@@ -22,12 +22,14 @@ import urllib.parse
 import urllib.request
 import webbrowser
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8765
-LOOP_SECONDS = 4
-NEWS_PER_LOOP = 2          # her turda kaç hissenin haberine bakılsın
-QUOTES_PER_LOOP = 4        # her turda kaç hissenin fiyatı yenilensin (bant için)
+LOOP_SECONDS = 3
+NEWS_PER_LOOP = 10         # her turda aynı anda kaç hissenin haberine bakılsın
+QUOTES_PER_LOOP = 6        # her turda kaç hissenin fiyatı yenilensin (bant için)
+WORKERS = 10               # aynı anda kaç bağlantı açılsın
 MAX_NEWS_AGE_MIN = 30      # bundan eski haberle alım yapma
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,10 +39,29 @@ WALLET_FILE = os.path.join(HERE, "wallet.json")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
 
 DEFAULTS = {
-    "threshold": 2, "amount": 1000, "tp": 1.0, "sl": 0.5, "maxPos": 3, "maxHoldMin": 30,
+    "threshold": 2, "amount": 1000, "tp": 0.5, "sl": 0.3, "maxPos": 10, "maxHoldMin": 10,
     "spread": 0.05, "startCash": 100000,
     "watchlist": ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "NFLX", "PLTR",
-                  "AVGO", "INTC", "COIN", "UBER", "DIS", "BA", "JPM", "NKE", "SHOP", "SMCI"],
+                  "AVGO", "INTC", "COIN", "UBER", "DIS", "BA", "JPM", "NKE", "SHOP", "SMCI",
+                  "MU", "ARM", "TSM", "QCOM", "ORCL", "CRM", "ADBE", "PYPL", "SQ", "HOOD",
+                  "MSTR", "RIVN", "LCID", "NIO", "F", "GM", "SNAP", "PINS", "RBLX", "ABNB",
+                  "WMT", "COST", "TGT", "SBUX", "MCD", "PFE", "LLY", "NVO", "XOM", "BAC"],
+}
+
+# Başlıkta başka bir şirket geçiyorsa haberi doğru hisseye bağlamak için
+NAMES = {
+    "AAPL": ["apple", "iphone"], "NVDA": ["nvidia"], "TSLA": ["tesla", "musk"], "MSFT": ["microsoft"],
+    "AMZN": ["amazon", "aws"], "META": ["meta platforms", "facebook", "instagram"], "GOOGL": ["alphabet", "google"],
+    "AMD": ["amd ", "advanced micro"], "NFLX": ["netflix"], "PLTR": ["palantir"], "AVGO": ["broadcom"],
+    "INTC": ["intel"], "COIN": ["coinbase"], "UBER": ["uber"], "DIS": ["disney"], "BA": ["boeing"],
+    "JPM": ["jpmorgan", "jp morgan"], "NKE": ["nike"], "SHOP": ["shopify"], "SMCI": ["super micro", "supermicro"],
+    "MU": ["micron"], "ARM": ["arm holdings"], "TSM": ["tsmc", "taiwan semiconductor"], "QCOM": ["qualcomm"],
+    "ORCL": ["oracle"], "CRM": ["salesforce"], "ADBE": ["adobe"], "PYPL": ["paypal"], "SQ": ["block inc"],
+    "HOOD": ["robinhood"], "MSTR": ["microstrategy", "strategy inc"], "RIVN": ["rivian"], "LCID": ["lucid"],
+    "NIO": ["nio "], "F": ["ford"], "GM": ["general motors"], "SNAP": ["snap inc", "snapchat"], "PINS": ["pinterest"],
+    "RBLX": ["roblox"], "ABNB": ["airbnb"], "WMT": ["walmart"], "COST": ["costco"], "TGT": ["target corp"],
+    "SBUX": ["starbucks"], "MCD": ["mcdonald"], "PFE": ["pfizer"], "LLY": ["eli lilly", "lilly"],
+    "NVO": ["novo nordisk"], "XOM": ["exxon"], "BAC": ["bank of america"],
 }
 
 # Haber puanlama sözlüğü (index.html ile aynı)
@@ -54,12 +75,38 @@ LEX = {
     "recall": -2, "recalls": -2, "loss": -1, "weak": -1, "layoffs": -2, "bearish": -2, "delay": -1,
     "decline": -1, "warns": -2, "warning": -1, "fraud": -3, "sell-off": -2, "halt": -2, "bankruptcy": -3,
     "lower": -1, "slowing": -1,
+    # ek kelimeler
+    "gains": 1, "rises": 1, "climbs": 1, "rebound": 1, "boost": 1, "boosts": 1, "upbeat": 1, "optimistic": 1,
+    "price target raised": 2, "raises price target": 2, "top pick": 2, "buy rating": 2, "strong buy": 2,
+    "exceeds": 2, "better-than-expected": 2, "blowout": 2, "all-time high": 2, "new high": 1, "skyrocket": 2,
+    "rockets": 2, "spikes": 1, "pops": 1, "accelerat": 1, "launches": 1, "unveils": 1, "acquire": 1,
+    "acquisition": 1, "dividend": 1, "milestone": 1, "demand": 1, "expansion": 1, "beat": 1,
+    "sinks": -2, "tumbles": -2, "slides": -1, "slumps": -2, "crash": -2, "worse-than-expected": -2,
+    "price target cut": -2, "cuts price target": -2, "sell rating": -2, "underperform": -1, "lawsuits": -2,
+    "sued": -2, "subpoena": -2, "antitrust": -1, "fine": -1, "fined": -2, "resigns": -1, "outage": -1,
+    "disappoint": -2, "concern": -1, "risk": -1, "tariff": -1, "selloff": -2, "lowers guidance": -2,
 }
 
 
-def score_headline(text):
+def score_headline(text, summary=""):
     s = " " + text.lower() + " "
-    return max(-5, min(5, sum(v for w, v in LEX.items() if (" " + w) in s)))
+    sc = sum(v for w, v in LEX.items() if (" " + w) in s)
+    if summary:   # özet de olumlu/olumsuzsa 1 puan ekle/çıkar
+        ss = " " + summary.lower() + " "
+        d = sum(v for w, v in LEX.items() if (" " + w) in ss)
+        sc += (d > 0) - (d < 0)
+    return max(-5, min(5, sc))
+
+
+def pick_symbol(feed_sym, text):
+    """Haber başka bir izlenen şirketten bahsediyorsa onu seç, yoksa beslemenin hissesi."""
+    t = " " + text.lower() + " "
+    if any(n in t for n in NAMES.get(feed_sym, [])) or f"({feed_sym.lower()})" in t:
+        return feed_sym
+    for sym in cfg["watchlist"]:
+        if any(n in t for n in NAMES.get(sym, [])) or f"({sym.lower()})" in t:
+            return sym
+    return feed_sym
 
 
 def load_json(path, default):
@@ -88,6 +135,7 @@ state = {"running": False, "market_open": None, "news": [], "quotes": {}, "error
 seen = set()        # görülen haber id'leri
 primed = set()      # ilk taraması yapılmış hisseler (eski haberle işlem yapmamak için)
 cursor = {"news": 0, "quote": 0}
+POOL = ThreadPoolExecutor(max_workers=WORKERS)
 
 
 # ---------------- Yahoo ----------------
@@ -135,8 +183,9 @@ def fetch_news(sym):
             t = int(d.timestamp() * 1000)
         except Exception:
             t = now_ms()
-        items.append({"id": guid, "time": t, "symbols": [sym], "headline": title,
-                      "link": (it.findtext("link") or "").strip(), "score": score_headline(title)})
+        summary = (it.findtext("description") or "").strip()
+        items.append({"id": guid, "time": t, "symbols": [pick_symbol(sym, title + " " + summary)], "headline": title,
+                      "link": (it.findtext("link") or "").strip(), "score": score_headline(title, summary)})
     return items
 
 
@@ -185,9 +234,17 @@ def sell(sym, reason, price=None):
 
 
 def manage_positions():
-    for sym in list(wallet["positions"]):
-        p = wallet["positions"][sym]
-        q = fetch_quote(sym)
+    syms = list(wallet["positions"])
+    quotes = {}
+    for sym, f in [(s, POOL.submit(fetch_quote, s)) for s in syms]:
+        try:
+            quotes[sym] = f.result()
+        except Exception as e:
+            print("  ! " + str(e))
+    for sym, q in quotes.items():
+        p = wallet["positions"].get(sym)
+        if not p:
+            continue
         exit_ = q["price"] * (1 - float(cfg["spread"]) / 100)
         pl = (exit_ - p["entry"]) / p["entry"] * 100
         held = (now_ms() - p["opened"]) / 60000
@@ -205,21 +262,30 @@ def manage_positions():
 def step():
     wl = [s.upper() for s in cfg["watchlist"]] or DEFAULTS["watchlist"]
 
-    # 1) fiyat bandı
+    # 1) fiyat bandı (paralel)
+    qsyms = []
     for _ in range(min(QUOTES_PER_LOOP, len(wl))):
-        sym = wl[cursor["quote"] % len(wl)]
+        qsyms.append(wl[cursor["quote"] % len(wl)])
         cursor["quote"] += 1
+    for f in [POOL.submit(fetch_quote, s) for s in qsyms]:
         try:
-            fetch_quote(sym)
+            f.result()
         except Exception as e:
             print("  ! " + str(e))
 
-    # 2) haberler
-    fresh = []
+    # 2) haberler (paralel)
+    nsyms = []
     for _ in range(min(NEWS_PER_LOOP, len(wl))):
-        sym = wl[cursor["news"] % len(wl)]
+        nsyms.append(wl[cursor["news"] % len(wl)])
         cursor["news"] += 1
-        items = fetch_news(sym)
+    results = []
+    for sym, f in [(s, POOL.submit(fetch_news, s)) for s in nsyms]:
+        try:
+            results.append((sym, f.result()))
+        except Exception as e:
+            print(f"  ! {sym} haberleri alınamadı: {e}")
+    fresh = []
+    for sym, items in results:
         new = [i for i in items if i["id"] not in seen]
         for i in new:
             seen.add(i["id"])
@@ -246,13 +312,12 @@ def step():
             except Exception as e:
                 print("  ! alım hatası: " + str(e))
 
-    # 4) pozisyon yönetimi (kâr al / zarar kes / süre)
+    # 4) pozisyon yönetimi (kâr al / zarar kes / süre) - her turda, paralel fiyatla
     if wallet["positions"]:
         if state["running"] and state["market_open"]:
             manage_positions()
         else:
-            for sym in list(wallet["positions"]):
-                fetch_quote(sym)    # ekranda güncel kalsın
+            list(POOL.map(lambda s: fetch_quote(s), list(wallet["positions"])))
 
 
 def loop():
