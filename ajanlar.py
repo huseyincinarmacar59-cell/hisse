@@ -343,3 +343,79 @@ def calibration(trades):
     if len(rows) >= 15 and pred > 0:
         trust = max(0.6, min(1.2, actual / pred))
     return {"n": len(rows), "pred": pred, "actual": actual, "trust": trust, "brier": brier, "buckets": buckets}
+
+
+# ===================================================== DENETÇİ · GECE PROVASI
+def replay_symbol(bars, cfg, days=3, step=10, n=1000):
+    """Geçmiş günlerde her 'step' dakikada bir: o ana kadarki veriyle Kâhin tahmini yap,
+    sonra gerçekte ne olduğuna bak. Gelecek veriye bakılmaz (sadece tahmin anından öncesi kullanılır)."""
+    H = int(cfg["horizon"])
+    cost = 2 * float(cfg["spread"])
+    by_day = {}
+    for b in bars:
+        by_day.setdefault(b["day"], []).append(b)
+    order = sorted(by_day)
+    out = []
+    for d in order[-days:]:
+        db = by_day[d]
+        prior = [b for dd in order if dd < d for b in by_day[dd]]
+        for k in range(45, len(db) - H - 1, step):
+            model = build_model(prior + db[:k + 1])
+            if not model:
+                continue
+            price = db[k]["c"]
+            atr = sum(b["h"] - b["l"] for b in db[k - 14:k + 1]) / 15
+            stop, target = plan_trade(price, atr, float(cfg["stopAtr"]), float(cfg["rMult"]))
+            closes = [b["c"] for b in db[k - STATE_LB:k + 1]]
+            recent = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes)) if closes[i - 1]]
+            sim = simulate(model, recent, price, stop, target, H, n, 1.0, seed=k)
+            sim.pop("finals")
+            outcome, exit_px = "SÜRE", db[min(len(db) - 1, k + H)]["c"]
+            for b in db[k + 1:k + 1 + H]:
+                if b["l"] <= stop:
+                    outcome, exit_px = "STOP", stop; break
+                if b["h"] >= target:
+                    outcome, exit_px = "HEDEF", target; break
+            ev = sim["exp_ret"] - cost
+            out.append({"day": str(d), "m": db[k]["m"], "p_target": sim["p_target"], "p_stop": sim["p_stop"],
+                        "ev": ev, "outcome": outcome, "ret": (exit_px / price - 1) * 100 - cost})
+    return out
+
+
+def replay_summary(samples, cfg, trust=1.0):
+    def cand(x):
+        return (x["p_target"] * trust >= float(cfg["minProb"]) and x["ev"] >= float(cfg["minEV"])
+                and x["p_target"] > x["p_stop"])
+    c = [x for x in samples if cand(x)]
+
+    def hit(x):
+        return 1.0 if x["outcome"] == "HEDEF" else 0.0
+
+    def stats(rows):
+        if not rows:
+            return {"n": 0}
+        rets = [x["ret"] for x in rows]
+        return {"n": len(rows), "pred": sum(x["p_target"] for x in rows) / len(rows),
+                "actual": sum(hit(x) for x in rows) / len(rows),
+                "stop": sum(1 for x in rows if x["outcome"] == "STOP") / len(rows),
+                "avg_ret": sum(rets) / len(rets), "win": sum(1 for r in rets if r > 0) / len(rets),
+                "sum_ret": sum(rets)}
+    buckets = []
+    for lo in (0.2, 0.3, 0.4, 0.5, 0.6, 0.7):
+        b = [x for x in samples if lo <= x["p_target"] < lo + 0.1]
+        if len(b) >= 5:
+            buckets.append({"range": f"%{int(lo * 100)}–{int(lo * 100) + 10}", "n": len(b),
+                            "pred": sum(x["p_target"] for x in b) / len(b), "actual": sum(hit(x) for x in b) / len(b)})
+    allst, cst = stats(samples), stats(c)
+    trust_new = None
+    if allst["n"] >= 100 and allst["pred"]:
+        trust_new = max(0.6, min(1.2, allst["actual"] / allst["pred"]))
+    if cst["n"] == 0:
+        verdict = "Bu ayarlarla geçmiş günlerde hiç işlem fırsatı çıkmadı."
+    elif cst["avg_ret"] > 0.02:
+        verdict = f"Kurallar geçmiş günlerde artıda: işlem başına ortalama %{cst['avg_ret']:+.3f} (masraf düşülmüş)."
+    elif cst["avg_ret"] > -0.02:
+        verdict = f"Kurallar geçmiş günlerde başabaş civarında (%{cst['avg_ret']:+.3f}/işlem): belirgin bir avantaj yok."
+    else:
+        verdict = f"Kurallar geçmiş günlerde ekside (%{cst['avg_ret']:+.3f}/işlem): bu ayarlarla para kaybettirir."
+    return {"all": allst, "cand": cst, "buckets": buckets, "trust": trust_new, "verdict": verdict}

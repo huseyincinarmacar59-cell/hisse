@@ -358,6 +358,9 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
       <div class="card"><div class="ch"><h3>Denetçi · Kâhin kalibrasyonu</h3><span class="meta" id="calMeta"></span></div>
         <div class="scroll"><table><thead><tr><th>Kâhin dedi</th><th>İşlem</th><th>Ortalama tahmin</th><th>Gerçekleşen</th></tr></thead><tbody id="calBody"></tbody></table></div></div>
     </div>
+    <div class="card" style="margin-top:18px"><div class="ch"><h3>Denetçi · Gece provası</h3><span class="meta" id="rpMeta"></span></div>
+      <div style="padding:16px 20px" id="rpBody"></div>
+      <div class="inl" style="border-top:1px solid var(--hair)"><button class="btn sm" id="btnRp">Provayı şimdi çalıştır</button><span class="bt-msg">Son 3 günün gerçek verisi her 10 dakikada bir tekrar oynatılır: Kâhin o ana kadarki veriyle tahmin eder, sonra gerçekte ne olduğuna bakılır. Borsa kapanınca kendiliğinden çalışır.</span></div></div>
     <div class="card" style="margin-top:18px"><div class="ch"><h3>İşlem geçmişi</h3><span class="meta">Denetçi hükmüyle</span></div>
       <div class="scroll" style="max-height:520px"><table><thead><tr><th>Hisse</th><th>Alış</th><th>Satış</th><th>K/Z</th><th>%</th><th>Neden</th><th>Kâhin</th><th>Eleştirmen</th><th>Denetçi</th><th>15 dk sonra</th></tr></thead><tbody id="trBody"></tbody></table></div></div>
   </section>
@@ -500,7 +503,7 @@ function renderTop(){
   $("mktTxt").innerHTML=V.market_open===null?"bağlanıyor":V.market_open?"Piyasa açık":`Piyasa kapalı · açılışa ${esc(V.nextOpen)}`;
   $("mode").textContent=`SAHTE PARA · ${+S.leverage}x`;
   $("hudNy").textContent=V.ny;$("hudSim").textContent=S.sims;$("hudH").textContent=S.horizon+" dk";$("hudLev").textContent=S.leverage+"x";$("hudRisk").textContent="%"+S.riskPct;
-  const c=V.calib||{};$("hudTrust").textContent=c.trust?("×"+c.trust.toFixed(2)):"—";
+  const c=V.calib||{};$("hudTrust").textContent=V.trust?("×"+V.trust.toFixed(2)):"—";
   $("kEq").textContent=money(V.equity);setVal("kToday",(V.today||{}).pnl||0);
   $("kPos").textContent=`${(V.positions||[]).length} · ${money(V.gross||0)}`;
   $("kCal").textContent=c.n?`${P(c.pred)} → ${P(c.actual)}`:"—";
@@ -516,6 +519,17 @@ function renderPL(){const t=V.trades||[];const tot=t.reduce((a,x)=>a+x.pnl,0),w=
     <td class="n">${P(x.p_target)}</td><td>${esc(x.verdict)}</td><td style="color:var(--a)">${esc(x.judge)}</td><td class="nw">${esc(x.after&&x.after!=="yok"?x.after:"—")}</td></tr>`).join("")||'<tr><td colspan="10" class="empty">Henüz kapanmış işlem yok</td></tr>';
   const c=V.calib||{};$("calMeta").textContent=c.n?`${c.n} işlem · Brier ${c.brier.toFixed(3)}${c.trust?" · güven ×"+c.trust.toFixed(2):""}`:"";
   $("calBody").innerHTML=(c.buckets||[]).map(b=>`<tr><td class="n">${b.range}</td><td class="n">${b.n}</td><td class="n">${P(b.pred)}</td><td class="n ${b.actual>=b.pred?"up":"down"}">${P(b.actual)}</td></tr>`).join("")||'<tr><td colspan="4" class="empty">Denetçi için kapanmış işlem gerekiyor</td></tr>';
+  const rp=V.replay||{},rs=rp.summary;
+  if(rp.busy){$("rpMeta").textContent="çalışıyor…";}else $("rpMeta").textContent=rp.time?`son prova ${dt(rp.time)} · ${rp.symbols} hisse`:"henüz yapılmadı";
+  $("rpBody").innerHTML=!rs?'<div class="empty" style="padding:20px">Borsa kapanınca Denetçi son 3 günü tekrar oynatacak.</div>':
+   `<div style="font-size:14px;margin-bottom:14px">${esc(rs.verdict)}</div>
+    <div class="sim3" style="grid-template-columns:repeat(5,1fr)"><div><small>Denetlenen tahmin</small><b>${rs.all.n}</b></div>
+    <div><small>Kâhin dedi → oldu</small><b>${rs.all.n?P(rs.all.pred)+" → "+P(rs.all.actual):"—"}</b></div>
+    <div><small>Kurala uyan fırsat</small><b>${rs.cand.n}</b></div>
+    <div><small>Fırsatlarda kazanma</small><b>${rs.cand.n?P(rs.cand.win):"—"}</b></div>
+    <div><small>İşlem başı ortalama</small><b class="${cls(rs.cand.avg_ret||0)}">${rs.cand.n?pct(rs.cand.avg_ret,3):"—"}</b></div></div>
+    <table><thead><tr><th>Kâhin dedi</th><th>Tahmin</th><th>Ortalama</th><th>Gerçekleşen</th></tr></thead><tbody>${rs.buckets.map(b=>`<tr><td class="n">${b.range}</td><td class="n">${b.n}</td><td class="n">${P(b.pred)}</td><td class="n ${b.actual>=b.pred?"up":"down"}">${P(b.actual)}</td></tr>`).join("")}</tbody></table>
+    ${rs.trust?`<div class="cmt" style="margin-top:10px">Güven katsayısı ×${rs.trust.toFixed(2)}: Tüccar, Kâhin'in olasılıklarını bununla düzeltiyor.</div>`:""}`;
   let s=0;drawLine($("chart"),[0,...t.map(x=>s+=x.pnl)],"İşlemler kapandıkça grafik burada oluşacak")}
 function drawLine(c,p,emptyMsg){const r=c.getBoundingClientRect();if(!r.width)return;const d=Math.min(devicePixelRatio||1,2);
   c.width=r.width*d;c.height=r.height*d;const x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);const w=r.width,h=r.height,L=58,Rp=8,Tp=10,Bp=22;
@@ -556,6 +570,7 @@ $("btnSave").onclick=async()=>{const o={};for(const id in F){const v=parseFloat(
   o.leverage=+$("sLev").value;o.minProb=(+$("sMinProb").value||50)/100;o.noEntriesBefore=$("sNB").value;o.noEntriesAfter=$("sNA").value;o.flatBy=$("sFlat").value;
   o.watchlist=$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);
   try{await api("/api/settings",o);toast("Kaydedildi");filled=false;poll()}catch(e){toast("Kaydedilemedi")}};
+$("btnRp").onclick=async()=>{await api("/api/replay");toast("Gece provası başladı, birkaç dakika sürer")};
 $("btnStart").onclick=async()=>{await api("/api/start",{});hit(0,ICE,.8);poll()};
 $("btnStop").onclick=async()=>{await api("/api/stop",{});poll()};
 $("btnSellAll").onclick=async()=>{await api("/api/stop",{sell_all:true});toast("Durduruldu, hepsi satıldı");poll()};

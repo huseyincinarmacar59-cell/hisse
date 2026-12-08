@@ -1,4 +1,5 @@
 config.json
 wallet.json
+prova.json
 *.tmp
 __pycache__/

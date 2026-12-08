@@ -35,6 +35,7 @@ PORT = 8765
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.path.join(HERE, "config.json")
 WALLET_FILE = os.path.join(HERE, "wallet.json")
+REPLAY_FILE = os.path.join(HERE, "prova.json")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
 
 DEFAULTS = {
@@ -227,7 +228,7 @@ def kahin_run(sym):
     stop, target = A.plan_trade(price, w["m"]["atr"], float(cfg["stopAtr"]), float(cfg["rMult"]))
     sim = A.simulate(model, recent, price, stop, target, int(cfg["horizon"]), int(cfg["sims"]), vol_scale)
     buckets = A.scenario_buckets(sim.pop("finals"), price)
-    trust = state["calib"].get("trust")
+    trust = current_trust()
     p_adj = sim["p_target"] * (trust or 1.0)
     cost = 2 * float(cfg["spread"])
     ev = sim["exp_ret"] - cost
@@ -394,7 +395,7 @@ def buy(o):
         return
     fill = price * (1 + float(cfg["spread"]) / 100)
     rec = [t for t in wallet["trades"] if t["symbol"] == sym][-5:]
-    crit = A.critique(sym, o, (state["watch"].get(sym) or {}).get("m"), o["news"], state["calib"].get("trust"),
+    crit = A.critique(sym, o, (state["watch"].get(sym) or {}).get("m"), o["news"], current_trust(),
                       A.minutes(A.et_now()), lev, rec)
     with lock:
         wallet["cash"] -= qty * fill
@@ -504,6 +505,45 @@ def tuccar():
 
 
 # ===================================================== 6 DENETÇİ
+# ===================================================== 6b DENETÇİ · GECE PROVASI
+replay = load_json(REPLAY_FILE, None) or {}
+
+
+def current_trust():
+    """Canlıda 15+ işlem varsa onun güveni, yoksa gece provasının güveni."""
+    t = state["calib"].get("trust")
+    if t:
+        return t
+    return (replay.get("summary") or {}).get("trust")
+
+
+def run_replay(force=False):
+    today = str(A.et_now().date())
+    if replay.get("busy") or (not force and replay.get("date") == today):
+        return
+    replay["busy"] = True
+    try:
+        samples, syms = [], wl()
+        for i, sym in enumerate(syms):
+            agent("Denetçi", f"Gece provası: {sym} geçmiş günlerde tekrar oynatılıyor ({i + 1}/{len(syms)})", busy=True)
+            try:
+                bars = history(sym)
+                for x in A.replay_symbol(bars, cfg):
+                    x["symbol"] = sym
+                    samples.append(x)
+            except Exception as e:
+                print(f"  ! prova {sym}: {e}")
+        summ = A.replay_summary(samples, cfg)
+        replay.clear()
+        replay.update({"date": today, "time": now_ms(), "summary": summ, "symbols": len(syms),
+                       "settings": {k: cfg[k] for k in ("minProb", "minEV", "horizon", "stopAtr", "rMult", "spread")}})
+        save_json(REPLAY_FILE, replay)
+        feed("Denetçi", "audit", f"Gece provası bitti: {summ['all']['n']} geçmiş tahmin denetlendi. {summ['verdict']}", None)
+        save_wallet()
+    finally:
+        replay["busy"] = False
+
+
 def denetci():
     while True:
         try:
@@ -528,11 +568,15 @@ def denetci():
                 t["after"] = note
                 feed("Denetçi", "audit", f"{t['symbol']} · {t['judge']} · 15 dk sonra: {note}", {"symbol": t["symbol"]})
                 save_wallet()
+            if not state["market_open"] and state["market_open"] is not None and not replay.get("busy"):
+                run_replay()
             if c["n"]:
                 msg = (f"{c['n']} işlem denetlendi · Kâhin ortalama %{c['pred'] * 100:.0f} dedi, gerçekleşen %{c['actual'] * 100:.0f}"
                        + (f" · güven ×{c['trust']:.2f}" if c["trust"] else " · güven katsayısı için 15 işlem gerekiyor"))
             else:
-                msg = "henüz kapanmış işlem yok, ilk karar bekleniyor"
+                rs = (replay.get("summary") or {})
+                msg = (f"canlı işlem yok · gece provası: {rs['all']['n']} tahmin, Kâhin %{rs['all']['pred'] * 100:.0f} dedi, "
+                       f"gerçekleşen %{rs['all']['actual'] * 100:.0f}" if rs.get("all", {}).get("n") else "henüz kapanmış işlem yok, ilk karar bekleniyor")
             agent("Denetçi", msg, f"{c['n']} işlem")
         except Exception as e:
             state["error"] = f"Denetçi: {e}"
@@ -557,7 +601,8 @@ def snapshot():
             "ny": now_et.strftime("%H:%M"), "nextOpen": A.next_open_text(now_et),
             "agents": state["agents"], "equity": eq, "cash": wallet["cash"], "gross": gross,
             "positions": pos, "trades": wallet["trades"][-300:], "feed": wallet["feed"][-80:],
-            "ranking": ranked, "news": state["news"][:40], "calib": state["calib"],
+            "ranking": ranked, "news": state["news"][:40], "calib": state["calib"], "trust": current_trust(),
+            "replay": {k: v for k, v in replay.items() if k != "busy"} | {"busy": bool(replay.get("busy"))},
             "tape": [{"symbol": w["symbol"], "price": w["price"], "change": w["change"]} for w in state["watch"].values()],
             "today": {"n": len(tt), "pnl": sum(t["pnl"] for t in tt)}, "riskNote": state["risk_note"],
             "settings": {k: cfg[k] for k in DEFAULTS},
@@ -589,6 +634,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(data)
             elif u.path == "/api/state":
                 self.send_json(snapshot())
+            elif u.path == "/api/replay":
+                threading.Thread(target=run_replay, args=(True,), daemon=True).start()
+                self.send_json({"ok": True})
             elif u.path == "/api/oracle":
                 o = state["oracle"].get(q.get("sym", [""])[0].upper())
                 self.send_json(o or {"error": "Kâhin bu hisseye henüz bakmadı"})
