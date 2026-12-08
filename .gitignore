@@ -1,0 +1,4 @@
+config.json
+wallet.json
+*.tmp
+__pycache__/
