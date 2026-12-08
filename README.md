@@ -1,4 +1,4 @@
-# HİSSE · momentum + haber botu
+# HİSSE · trader botu
 
 ABD borsasında izleme listesini dakika dakika tarayan, **sahte parayla** al-sat yapan bot. İki strateji, 11 trader skill'i ve geriye dönük test içerir.
 
