@@ -14,6 +14,7 @@ import datetime
 import email.utils
 import json
 import os
+import subprocess
 import threading
 import time
 import urllib.error
@@ -358,6 +359,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "yok"}, 404)
 
 
+def open_ui(url):
+    """Macar Ofis gibi Microsoft Edge'de aç; Edge yoksa varsayılan tarayıcı."""
+    if os.name == "nt":
+        try:
+            subprocess.Popen(["cmd", "/c", "start", "", "msedge", url], creationflags=0x08000000)
+            return
+        except Exception:
+            pass
+    webbrowser.open(url)
+
+
 def main():
     print("=" * 56)
     print("  HİSSE BOTU  ·  gerçek haber + gerçek fiyat · SAHTE PARA")
@@ -366,7 +378,7 @@ def main():
     print("=" * 56)
     threading.Thread(target=loop, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    threading.Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
+    threading.Timer(1.0, lambda: open_ui(f"http://127.0.0.1:{PORT}")).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
