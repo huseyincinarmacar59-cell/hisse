@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HİSSE · otonom haber botu</title>
+<title>HİSSE · momentum botu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -165,14 +165,46 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
   .cols{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}
   .sgrid{grid-template-columns:1fr}.sub,.hud{display:none}.top{flex-wrap:wrap;height:auto;padding:14px 0;gap:12px}.pill{white-space:nowrap}.mkt{order:5;width:100%}.hero{height:320px}.kpi{border-bottom:1px solid var(--hair)}
 }
+
+/* --- momentum sürümü ek stiller --- */
+.rrow{display:grid;grid-template-columns:58px 1fr 64px 64px 52px 40px 34px 92px;gap:10px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--hair);font-size:12.5px}
+.rrow.head{font-size:10.5px;color:var(--mu2);letter-spacing:.04em;padding-top:10px;padding-bottom:10px;position:sticky;top:0;background:#070a0e;z-index:1}
+.rrow.sig{background:linear-gradient(90deg,rgba(62,230,160,.09),transparent 70%);box-shadow:inset 2px 0 0 var(--g)}
+.rrow .why{font-size:11px;color:var(--mu2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow.sig .why{color:var(--g);font-weight:600;letter-spacing:.04em}
+.rrow .n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.vw{font-family:var(--mono);font-size:10px;text-align:center;color:var(--mu2)}.vw.on{color:var(--g)}
+.meter{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--ice),var(--g));transition:width .5s}
+.meter-l{font-family:var(--mono);font-size:10.5px;color:var(--mu);text-align:right;margin-top:3px}
+.ncard .nrow{grid-template-columns:44px 52px 1fr 54px}
+.f.chk{display:flex;flex-direction:column;justify-content:center}
+.toggle{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;color:var(--tx)}
+.toggle input{display:none}
+.toggle span{width:38px;height:22px;border-radius:12px;background:rgba(255,255,255,.1);position:relative;transition:.2s;flex:none}
+.toggle span::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--tx);transition:.2s}
+.toggle input:checked+span{background:var(--g)}
+.toggle input:checked+span::after{left:19px;background:#05080c}
+.sec{grid-column:1/-1;background:#080b10;padding:12px 20px;font-size:11px;letter-spacing:.14em;color:var(--ice);font-family:var(--mono)}
+.bt-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px 20px}
+.bt-top select{font:500 14px var(--mono);color:var(--tx);background:#080b10;border:1px solid var(--hair2);border-radius:8px;padding:8px 10px}
+.bt-msg{font-size:13px;color:var(--mu)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--hair2);border-top-color:var(--ice);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#btChart{width:100%;height:240px;display:block}
+.rs.b{color:var(--b);background:rgba(110,168,255,.12)}
+.offline{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(4,6,10,.92);backdrop-filter:blur(6px)}
+.offline div{max-width:460px;text-align:center;line-height:1.7;color:var(--mu)}
+.offline b{display:block;color:var(--tx);font-size:18px;margin-bottom:8px}
+@media (max-width:960px){.rrow{grid-template-columns:52px 1fr 58px 58px 44px;}.rrow>:nth-child(6),.rrow>:nth-child(7),.rrow>:nth-child(8){display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
     <div class="logo"><div class="mark"></div><span class="word">HİSSE</span></div>
-    <span class="sub">otonom haber botu</span>
-    <span class="pill demo" id="mode">DEMO</span>
+    <span class="sub">momentum + haber botu</span>
+    <span class="pill live" id="mode">CANLI · SAHTE PARA</span>
     <div class="grow"></div>
     <div class="mkt"><span class="dot" id="mktDot"></span><span id="mktTxt">—</span></div>
     <div class="eq"><small>PORTFÖY</small><b class="num" id="equity">$0</b></div>
@@ -184,6 +216,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
   <div class="nav">
     <button class="on" data-v="main">Kontrol</button>
     <button data-v="pl">Kâr / Zarar</button>
+    <button data-v="bt">Geriye Dönük Test</button>
     <button data-v="set">Ayarlar</button>
   </div>
 
@@ -191,28 +224,34 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
   <section class="view on" id="v-main">
     <div class="hero">
       <canvas id="orbs"></canvas>
-      <div class="hud l">SCAN <em id="hudScan">0</em><br>SRC&nbsp; <em id="hudSrc">—</em><br>THR&nbsp; <em id="hudThr">+2</em></div>
-      <div class="hud r">TP <em id="hudTp">+1.00%</em><br>SL <em id="hudSl">−0.50%</em><br>MAX <em id="hudMax">3</em></div>
-      <div class="olabel" id="lblNews" style="left:27%"><div class="k">HABER GÖZÜ</div><div class="v" id="newsStat">taranıyor</div></div>
-      <div class="olabel" id="lblTrade" style="left:73%"><div class="k">ALIM SATIMCI</div><div class="v" id="tradeStat">beklemede</div></div>
+      <div class="hud l">SCAN <em id="hudScan">0</em><br>MOM&nbsp; <em id="hudMom">+0.50%</em><br>VOL&nbsp; <em id="hudVol">2.0x</em></div>
+      <div class="hud r">TP <em id="hudTp">+0.80%</em><br>SL <em id="hudSl">−0.40%</em><br>TRAIL <em id="hudTr">0.25%</em></div>
+      <div class="olabel" style="left:27%"><div class="k">FİYAT RADARI</div><div class="v" id="radarStat">taranıyor</div></div>
+      <div class="olabel" style="left:73%"><div class="k">ALIM SATIMCI</div><div class="v" id="tradeStat">beklemede</div></div>
     </div>
 
     <div class="kpis">
       <div class="kpi"><small>Nakit</small><b class="num" id="kCash">$0</b></div>
       <div class="kpi"><small>Açık pozisyon</small><b class="num" id="kOpen">0</b></div>
       <div class="kpi"><small>Bugünkü K/Z</small><b class="num" id="kToday">$0</b></div>
-      <div class="kpi"><small>Başarı oranı</small><b class="num" id="kRate">—</b></div>
+      <div class="kpi"><small>Bugün işlem · başarı</small><b class="num" id="kRate">—</b></div>
     </div>
 
     <div class="cols">
-      <div class="card">
-        <div class="ch"><h3>Haber akışı</h3><span class="meta" id="newsCount">0</span></div>
-        <div class="scroll" id="newsList"><div class="empty">Haber bekleniyor</div></div>
+      <div>
+        <div class="card">
+          <div class="ch"><h3>Fiyat radarı</h3><span class="meta" id="radarCount">en hızlı hareket edenler</span></div>
+          <div class="scroll" id="radarList" style="max-height:470px"><div class="empty">Dakikalık veriler toplanıyor</div></div>
+        </div>
+        <div class="card ncard" style="margin-top:18px">
+          <div class="ch"><h3>Haber desteği</h3><span class="meta" id="newsCount">0</span></div>
+          <div class="scroll" id="newsList" style="max-height:300px"><div class="empty">Haber bekleniyor</div></div>
+        </div>
       </div>
-      <div class="card">
-        <div class="ch"><h3>Açık pozisyonlar</h3><span class="meta" id="posCount">0 / 3</span></div>
-        <div class="scroll" id="posList" style="max-height:260px"><div class="empty">Açık pozisyon yok</div></div>
-        <div class="log" id="log"></div>
+      <div class="card" style="align-self:start">
+        <div class="ch"><h3>Açık pozisyonlar</h3><span class="meta" id="posCount">0</span></div>
+        <div class="scroll" id="posList" style="max-height:480px"><div class="empty">Açık pozisyon yok</div></div>
+        <div class="log" id="log" style="max-height:260px"></div>
       </div>
     </div>
   </section>
@@ -233,27 +272,69 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
     <div class="card" style="margin-top:18px">
       <div class="ch"><h3>İşlem geçmişi</h3><button class="btn sm" id="btnCsv">Excel'e aktar</button></div>
       <div class="scroll" style="max-height:480px">
-        <table><thead><tr><th>Hisse</th><th>Alış</th><th>Satış</th><th>Alış $</th><th>Satış $</th><th>Adet</th><th>K/Z $</th><th>K/Z %</th><th>Neden</th><th>Haber</th></tr></thead>
+        <table><thead><tr><th>Hisse</th><th>Alış</th><th>Satış</th><th>Alış $</th><th>Satış $</th><th>Adet</th><th>K/Z $</th><th>K/Z %</th><th>Neden</th><th>Sinyal</th></tr></thead>
         <tbody id="tbody"></tbody></table>
       </div>
+    </div>
+  </section>
+
+  <!-- GERİYE DÖNÜK TEST -->
+  <section class="view" id="v-bt">
+    <div class="card" style="margin-top:22px">
+      <div class="bt-top">
+        <span style="font-size:13px">Son</span>
+        <select id="btDays"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select>
+        <span style="font-size:13px">işlem günü</span>
+        <button class="btn primary" id="btnBt">Testi çalıştır</button>
+        <span class="bt-msg" id="btMsg">Ayarlar sekmesindeki kurallar, izleme listesindeki hisselerin gerçek dakikalık verisinde denenir.</span>
+      </div>
+    </div>
+    <div id="btRes" style="display:none">
+      <div class="stats">
+        <div class="kpi"><small>Toplam K/Z</small><b class="num" id="bTotal">$0</b></div>
+        <div class="kpi"><small>İşlem sayısı</small><b class="num" id="bCount">0</b></div>
+        <div class="kpi"><small>Başarı oranı</small><b class="num" id="bRate">%0</b></div>
+        <div class="kpi"><small>Ortalama işlem</small><b class="num" id="bAvg">$0</b></div>
+        <div class="kpi"><small>En büyük düşüş</small><b class="num" id="bDD">$0</b></div>
+      </div>
+      <div class="cols" style="grid-template-columns:1.6fr 1fr">
+        <div class="card"><div class="ch"><h3>Test kâr / zarar eğrisi</h3><span class="meta" id="bMeta"></span></div><div class="chartbox"><canvas id="btChart"></canvas></div></div>
+        <div class="card"><div class="ch"><h3>Gün gün</h3><span class="meta" id="bReasons" style="max-width:62%;text-align:right;line-height:1.5"></span></div>
+          <div class="scroll" style="max-height:290px"><table><thead><tr><th>Gün</th><th>İşlem</th><th>Başarı</th><th>K/Z</th></tr></thead><tbody id="bDays"></tbody></table></div></div>
+      </div>
+      <div class="card" style="margin-top:18px">
+        <div class="ch"><h3>Test işlemleri</h3><span class="meta">son 400</span></div>
+        <div class="scroll" style="max-height:420px"><table><thead><tr><th>Hisse</th><th>Alış</th><th>Satış</th><th>Alış $</th><th>Satış $</th><th>K/Z $</th><th>K/Z %</th><th>Neden</th><th>Sinyal</th></tr></thead><tbody id="bTrades"></tbody></table></div>
+      </div>
+      <div class="info">Test geçmiş haberleri bilemediği için <b>sadece fiyat kurallarıyla</b> çalışır. Mum içi fiyat bilinmediği için aynı dakikada hem kâr al hem zarar kes seviyesine değilmişse temkinli davranıp zarar kes sayılır. Geçmişte işleyen bir ayar gelecekte de işleyecek diye bir garanti yok.</div>
     </div>
   </section>
 
   <!-- AYARLAR -->
   <section class="view" id="v-set">
     <div class="card" style="margin-top:22px">
-      <div class="ch"><h3>Bot kuralları</h3><span class="meta">değişiklikler anında uygulanır</span></div>
+      <div class="ch"><h3>Bot kuralları</h3><span class="meta">kaydedince anında uygulanır</span></div>
       <div class="sgrid">
-        <div class="f"><label>Haber puan eşiği</label><input type="number" id="sThreshold" min="1" max="5" step="1"><small>Haber bu puana ulaşırsa alım yapılır (1–5).</small></div>
-        <div class="f"><label>İşlem başına tutar ($)</label><input type="number" id="sAmount" min="10" step="10"><small>Her alımda harcanan sahte para.</small></div>
-        <div class="f"><label>En fazla açık pozisyon</label><input type="number" id="sMaxPos" min="1" max="20" step="1"><small>Aynı anda tutulan hisse sayısı.</small></div>
-        <div class="f"><label>Kâr al (%)</label><input type="number" id="sTp" min="0.1" step="0.1"><small>Bu kâra ulaşınca satar.</small></div>
-        <div class="f"><label>Zarar kes (%)</label><input type="number" id="sSl" min="0.1" step="0.1"><small>Bu zarara düşünce satar. Kâr alınandan küçük tut.</small></div>
-        <div class="f"><label>En uzun tutma (dakika)</label><input type="number" id="sHold" min="1" step="1"><small>Süre dolunca kâr/zarara bakmadan satar.</small></div>
-        <div class="f"><label>Alış-satış farkı (%)</label><input type="number" id="sSpread" min="0" step="0.01"><small>Gerçekçi olsun diye her işlemde kesilen pay.</small></div>
-        <div class="f"><label>Başlangıç parası ($)</label><input type="number" id="sStart" min="100" step="100"><small>Cüzdan sıfırlanınca bu tutarla başlar.</small></div>
+        <div class="sec">GİRİŞ · NE ZAMAN ALSIN</div>
+        <div class="f"><label>İvme eşiği (% / 5 dk)</label><input type="number" id="sMomThr" step="0.05" min="0.05"><small>Son 5 dakikada en az bu kadar yükselmiş olmalı.</small></div>
+        <div class="f"><label>Hacim çarpanı (x)</label><input type="number" id="sVolMult" step="0.1" min="0.5"><small>Son 3 dakikanın hacmi, önceki 30 dakikanın kaç katı olmalı.</small></div>
+        <div class="f"><label>Alım puanı eşiği</label><input type="number" id="sBuyScore" step="0.1" min="1" max="7"><small>İvme puanı (1–5) + haber bonusu (0–2) bunu geçmeli.</small></div>
+        <div class="f"><label>Kovalama sınırı (% / 5 dk)</label><input type="number" id="sMaxChase" step="0.5" min="0.5"><small>Bundan fazla fırlamışsa geç kalınmıştır, alma.</small></div>
+        <div class="f"><label>Tekrar alma bekleme (dk)</label><input type="number" id="sCooldown" step="1" min="0"><small>Sattıktan sonra aynı hisseye bu süre dokunmaz.</small></div>
+        <div class="f chk"><label>Haber desteği</label><label class="toggle"><input type="checkbox" id="sNews"><span></span>Açık</label><small>Olumlu haber +1/+2 puan, olumsuz haber alımı engeller.</small></div>
+        <div class="sec">ÇIKIŞ · NE ZAMAN SATSIN</div>
+        <div class="f"><label>Kâr al (%)</label><input type="number" id="sTp" step="0.05" min="0.05"><small>Bu kâra ulaşınca satar.</small></div>
+        <div class="f"><label>Zarar kes (%)</label><input type="number" id="sSl" step="0.05" min="0.05"><small>Bu zarara düşünce satar.</small></div>
+        <div class="f"><label>En uzun tutma (dk)</label><input type="number" id="sHold" step="1" min="1"><small>Süre dolunca satar.</small></div>
+        <div class="f"><label>İvme takibi başlangıcı (%)</label><input type="number" id="sTrailStart" step="0.05" min="0"><small>Kâr bu seviyeyi görünce takip eden stop devreye girer.</small></div>
+        <div class="f"><label>Zirveden geri dönüş (%)</label><input type="number" id="sTrail" step="0.05" min="0.05"><small>Zirve kârdan bu kadar geri gelirse "ivme bitti" deyip satar.</small></div>
         <div class="f"></div>
-        <div class="f wide"><label>İzleme listesi (ABD hisse kodları)</label><textarea id="sWatch" rows="2"></textarea><small>Boşluk ya da virgülle ayır. Bot sadece bu hisselerin haberlerini tarar.</small></div>
+        <div class="sec">PARA</div>
+        <div class="f"><label>İşlem başına tutar ($)</label><input type="number" id="sAmount" step="100" min="10"><small>Her alımda harcanan sahte para.</small></div>
+        <div class="f"><label>En fazla açık pozisyon</label><input type="number" id="sMaxPos" step="1" min="1"><small>Aynı anda tutulan hisse sayısı.</small></div>
+        <div class="f"><label>Alış-satış farkı (%)</label><input type="number" id="sSpread" step="0.01" min="0"><small>Gerçekçilik için her işlemde kesilen pay.</small></div>
+        <div class="f"><label>Başlangıç parası ($)</label><input type="number" id="sStart" step="1000" min="100"><small>Cüzdan sıfırlanınca bu tutarla başlar.</small></div>
+        <div class="f wide" style="grid-column:2/-1"><label>İzleme listesi (ABD hisse kodları)</label><textarea id="sWatch" rows="3"></textarea><small>Boşluk ya da virgülle ayır.</small></div>
       </div>
       <div class="sact">
         <button class="btn primary" id="btnSave">Kaydet</button>
@@ -261,40 +342,26 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
         <button class="btn" id="btnReset">Cüzdanı sıfırla</button>
       </div>
     </div>
-    <div class="info live-only"><b>Canlı mod.</b> Haberler ve fiyatlar Yahoo Finance'ten gerçek zamanlı geliyor, alım satım bilgisayarındaki sahte cüzdanda yapılıyor. Hiçbir aracı kuruma bağlı değil, gerçek para harcanması mümkün değil. ABD borsası Türkiye saatiyle yaklaşık 17:30–00:00 arası açık, kapalıyken bot sadece haber toplar.</div>
-    <div class="info demo-only"><b>Demo modu.</b> Haberler ve fiyatlar uydurma, sadece görünümü ve davranışı görmek için. Gerçek haberlerle çalıştırmak için klasördeki <b>baslat.bat</b> dosyasını aç.</div>
+    <div class="info">Fiyat ve haberler Yahoo Finance'ten geliyor, alım satım bilgisayarındaki <b>sahte cüzdanda</b> yapılıyor. Hiçbir aracı kuruma bağlı değil. ABD borsası Türkiye saatiyle yaklaşık 17:30–00:00 arası açık. Radar her hisse için günün ilk 33 dakikasında karşılaştırma verisi biriktirir, o sürede alım yapmaz.</div>
   </section>
 </div>
 <div class="toast" id="toast"></div>
+<div class="offline" id="offline" style="display:none"><div><b>Bot motoru çalışmıyor</b>Bu ekran <b style="display:inline;font-size:inherit">baslat.bat</b> ile açılmalı. Siyah pencere kapalıysa çift tıklayıp yeniden başlat.</div></div>
 
 <script>
-/* ============ ORTAK ============ */
-const LEX={"beats":2,"beat estimates":2,"surge":2,"surges":2,"soar":2,"soars":2,"jumps":2,"record":1,"upgrade":2,"upgrades":2,
-"raises guidance":2,"raises":1,"strong":1,"growth":1,"profit":1,"approval":2,"approved":1,"partnership":1,"deal":1,"buyback":2,
-"breakthrough":2,"rally":1,"outperform":1,"bullish":2,"expands":1,"wins":1,"contract":1,"tops":1,"higher":1,"misses":-2,"miss":-2,
-"plunge":-2,"plunges":-2,"falls":-1,"fall":-1,"drops":-1,"downgrade":-2,"downgrades":-2,"cuts":-1,"lawsuit":-2,"probe":-2,
-"investigation":-2,"recall":-2,"recalls":-2,"loss":-1,"weak":-1,"layoffs":-2,"bearish":-2,"delay":-1,"decline":-1,"warns":-2,
-"warning":-1,"fraud":-3,"sell-off":-2,"halt":-2,"bankruptcy":-3,"lower":-1,"slowing":-1};
-function scoreHeadline(t){const s=" "+t.toLowerCase()+" ";let c=0;for(const w in LEX)if(s.includes(" "+w))c+=LEX[w];return Math.max(-5,Math.min(5,c))}
 const $=id=>document.getElementById(id);
 const money=v=>(v<0?"−$":"$")+Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const sMoney=v=>(v>0?"+":v<0?"−":"")+"$"+Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
-const pct=v=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(2)+"%";
+const pct=(v,d=2)=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(d)+"%";
 const hm=ms=>new Date(ms).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
 const hms=ms=>new Date(ms).toLocaleTimeString("tr-TR");
 const dt=ms=>new Date(ms).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const cls=v=>v>0?"up":v<0?"down":"";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
-function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2200)}
-
-const DEF={threshold:2,amount:1000,tp:1,sl:.5,maxPos:3,maxHoldMin:30,spread:.05,startCash:100000,
-  watchlist:["AAPL","NVDA","TSLA","MSFT","AMZN","META","GOOGL","AMD","NFLX","PLTR"]};
-let MODE="demo",S=Object.assign({},DEF,load("hisse_settings",{}));
-let V={running:false,marketOpen:null,cash:0,equity:0,news:[],positions:[],trades:[],quotes:{},scans:0,error:null};
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400)}
+let S={},V={running:false,marketOpen:null,cash:0,equity:0,news:[],positions:[],trades:[],quotes:{},radar:[],signals:[],scans:0,error:null};
 const logs=[];
-function log(m,c=""){logs.unshift([hms(Date.now()),m,c]);logs.length=Math.min(logs.length,50);
+function log(m,c=""){logs.unshift([hms(Date.now()),m,c]);logs.length=Math.min(logs.length,60);
   $("log").innerHTML=logs.map(l=>`<div><span>${l[0]}</span><span class="${l[2]}">${esc(l[1])}</span></div>`).join("")}
 
 /* ============ 3D TOZ KÜRELER ============ */
@@ -309,30 +376,25 @@ const O=[mkOrb(.27,.0028),mkOrb(.73,-.0022)];
 const flows=[],motes=[];
 for(let i=0;i<70;i++)motes.push({x:Math.random(),y:Math.random(),v:.0002+Math.random()*.0004,a:Math.random()*.4+.05,r:Math.random()*1.2+.3});
 function hit(i,col,rip=1){const o=O[i];o.tint=col;o.tintT=1;o.rip=rip;o.ripT=0;o.energy=1}
-function signal(col=GRN){const a=O[0],b=O[1];for(let i=0;i<160;i++)flows.push({t:-i*.012,sp:.011+Math.random()*.006,off:(Math.random()-.5)*46,col,sz:Math.random()*1.6+.6});
+function signal(col=GRN){for(let i=0;i<160;i++)flows.push({t:-i*.012,sp:.011+Math.random()*.006,off:(Math.random()-.5)*46,col,sz:Math.random()*1.6+.6});
   setTimeout(()=>hit(1,col,1.2),1100)}
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t|0,a[1]+(b[1]-a[1])*t|0,a[2]+(b[2]-a[2])*t|0];
 function orbGeo(o){const R=Math.min(CH*.27,CW*.15);return{cx:CW*o.fx,cy:CH*.45,R}}
 let T=0;
 function frame(){
-  T++;g.clearRect(0,0,CW,CH);
-  // arka toz
+  T++;if(!CW){requestAnimationFrame(frame);return}g.clearRect(0,0,CW,CH);
   for(const m of motes){m.y-=m.v;if(m.y<0){m.y=1;m.x=Math.random()}
     g.fillStyle=`rgba(139,233,255,${m.a*(.5+.5*Math.sin(T*.02+m.x*20))})`;g.fillRect(m.x*CW,m.y*CH,m.r,m.r)}
-  // bağlantı yayı
   const A=orbGeo(O[0]),B=orbGeo(O[1]),mx=(A.cx+B.cx)/2,my=A.cy-CH*.2;
   g.setLineDash([2,7]);g.strokeStyle="rgba(139,233,255,.13)";g.lineWidth=1;g.beginPath();g.moveTo(A.cx+A.R*1.05,A.cy-A.R*.3);g.quadraticCurveTo(mx,my,B.cx-B.R*1.05,B.cy-B.R*.3);g.stroke();g.setLineDash([]);
-  // akan sinyal
   g.globalCompositeOperation="lighter";
   for(let i=flows.length-1;i>=0;i--){const f=flows[i];f.t+=f.sp;if(f.t>1){flows.splice(i,1);continue}if(f.t<0)continue;
     const t=f.t,x0=A.cx+A.R*1.05,y0=A.cy-A.R*.3,x1=B.cx-B.R*1.05,y1=B.cy-B.R*.3;
     const x=(1-t)*(1-t)*x0+2*(1-t)*t*mx+t*t*x1,y=(1-t)*(1-t)*y0+2*(1-t)*t*(my+f.off)+t*t*y1;
-    const al=Math.sin(t*Math.PI);g.fillStyle=`rgba(${f.col[0]},${f.col[1]},${f.col[2]},${al*.9})`;g.beginPath();g.arc(x,y,f.sz,0,7);g.fill()}
-  // küreler
+    g.fillStyle=`rgba(${f.col[0]},${f.col[1]},${f.col[2]},${Math.sin(t*Math.PI)*.9})`;g.beginPath();g.arc(x,y,f.sz,0,7);g.fill()}
   for(const o of O){
     const {cx,cy,R}=orbGeo(o);o.rot+=o.spd*(1+o.energy*3+o.busy*.6);o.energy*=.975;o.tintT*=.985;o.ripT+=.035;o.rip*=.975;
-    const col=mix(ICE,o.tint,o.tintT),cr=Math.cos(o.rot),sr=Math.sin(o.rot),tl=.38,ct=Math.cos(tl),st=Math.sin(tl);
-    // hale
+    const col=mix(ICE,o.tint,o.tintT),cr=Math.cos(o.rot),sr=Math.sin(o.rot),ct=Math.cos(.38),st=Math.sin(.38);
     const hg=g.createRadialGradient(cx,cy,R*.2,cx,cy,R*1.7);hg.addColorStop(0,`rgba(${col[0]},${col[1]},${col[2]},${.07+o.energy*.12})`);hg.addColorStop(1,"rgba(0,0,0,0)");
     g.fillStyle=hg;g.beginPath();g.arc(cx,cy,R*1.7,0,7);g.fill();
     for(const p of o.pts){
@@ -340,9 +402,7 @@ function frame(){
       const lat=Math.asin(Math.max(-1,Math.min(1,p.y)));
       const def=1+o.rip*.16*Math.sin(lat*7-o.ripT*5)+.018*Math.sin(T*.03+p.j)+o.energy*.05*Math.sin(p.j*3+T*.2);
       const pz=1/(1.9-z*.55),sx=cx+x*R*def*pz*1.9,sy=cy+y*R*def*pz*1.9,depth=(z+1)/2;
-      const al=(.12+depth*.78)*(.75+.25*Math.sin(T*.05+p.j));
-      g.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},${al})`;const s=(.6+depth*1.3)*p.s;g.fillRect(sx-s/2,sy-s/2,s,s)}
-    // HUD halkaları
+      g.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},${(.12+depth*.78)*(.75+.25*Math.sin(T*.05+p.j))})`;const s=(.6+depth*1.3)*p.s;g.fillRect(sx-s/2,sy-s/2,s,s)}
     g.globalCompositeOperation="source-over";
     g.strokeStyle=`rgba(${col[0]},${col[1]},${col[2]},.22)`;g.lineWidth=1;
     g.beginPath();g.arc(cx,cy,R*1.3,o.rot*.6,o.rot*.6+1.4);g.stroke();
@@ -352,38 +412,44 @@ function frame(){
       g.beginPath();g.moveTo(cx+Math.cos(a)*R*1.44,cy+Math.sin(a)*R*1.44);g.lineTo(cx+Math.cos(a)*(R*1.44+l),cy+Math.sin(a)*(R*1.44+l));g.stroke()}
     g.globalCompositeOperation="lighter";
   }
-  g.globalCompositeOperation="source-over";
-  requestAnimationFrame(frame);
+  g.globalCompositeOperation="source-over";requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 /* ============ ÇİZİM ============ */
-let topNews=null;
 function bars(sc){const n=Math.abs(sc),c=sc>0?"p":sc<0?"n":"";let h="";for(let i=0;i<5;i++)h+=`<i class="${i<n?"on":""}"></i>`;return `<div class="score ${c}">${h}<span>${sc>0?"+":""}${sc}</span></div>`}
+function renderRadar(){
+  const r=V.radar;$("radarCount").textContent=`${V.signals.length} sinyal · ${r.length} hisse`;
+  if(!r.length){$("radarList").innerHTML='<div class="empty">Dakikalık veriler toplanıyor</div>';return}
+  const max=Math.max(+S.buyScore||2.5,5);
+  $("radarList").innerHTML=`<div class="rrow head"><span>HİSSE</span><span>DURUM</span><span style="text-align:right">FİYAT</span><span style="text-align:right">5 DK</span><span style="text-align:right">HACİM</span><span style="text-align:center">VWAP</span><span style="text-align:center">HBR</span><span style="text-align:right">PUAN</span></div>`+
+  r.map(x=>`<div class="rrow${x.signal?" sig":""}"><span class="sym">${esc(x.symbol)}</span><span class="why">${esc(x.why)}</span>
+    <span class="n">${x.price.toFixed(2)}</span><span class="n ${cls(x.ret5)}">${pct(x.ret5)}</span><span class="n ${x.vr>=S.volMult?"up":""}">${x.vr.toFixed(1)}x</span>
+    <span class="vw ${x.above?"on":""}">${x.above?"▲":"▼"}</span><span class="vw ${x.news>0?"on":""}" style="${x.news<0?"color:var(--r)":""}">${x.news?(x.news>0?"+":"")+x.news:"·"}</span>
+    <span><div class="meter"><i style="width:${Math.min(100,x.score/max*100)}%"></i></div><div class="meter-l">${x.score.toFixed(1)} / ${(+S.buyScore).toFixed(1)}</div></span></div>`).join("");
+}
 function renderNews(){
   $("newsCount").textContent=V.news.length+" haber";
-  if(!V.news.length){$("newsList").innerHTML='<div class="empty">Haber bekleniyor</div>';return}
-  const first=V.news[0].id;
-  $("newsList").innerHTML=V.news.slice(0,50).map((n,i)=>`<div class="nrow${i===0&&first!==topNews?" fresh":""}">
-    <span class="t">${hm(n.time)}</span><span class="sym">${esc((n.symbols||[])[0]||"—")}</span>
-    <span class="hl">${n.link?`<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.headline)}</a>`:esc(n.headline)}${n.bought?'<span class="tagb">ALINDI</span>':""}</span>${bars(n.score)}</div>`).join("");
-  topNews=first;
+  if(!V.news.length){$("newsList").innerHTML='<div class="empty">'+(S.newsBoost?"Haber bekleniyor":"Haber desteği kapalı")+'</div>';return}
+  $("newsList").innerHTML=V.news.slice(0,40).map(n=>`<div class="nrow"><span class="t">${hm(n.time)}</span><span class="sym">${esc((n.symbols||[])[0]||"—")}</span>
+    <span class="hl">${n.link?`<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.headline)}</a>`:esc(n.headline)}</span>${bars(n.score)}</div>`).join("");
 }
 function renderPositions(){
-  $("posCount").textContent=V.positions.length+" / "+S.maxPos;
+  $("posCount").textContent=V.positions.length+" / "+(S.maxPos||"—");
   if(!V.positions.length){$("posList").innerHTML='<div class="empty">Açık pozisyon yok</div>';return}
-  const lo=-S.sl,hi=S.tp,z=(0-lo)/(hi-lo)*100;
+  const lo=-S.sl,hi=+S.tp,z=(0-lo)/(hi-lo)*100;
   $("posList").innerHTML=V.positions.map(p=>{const k=Math.max(0,Math.min(100,(p.plpc-lo)/(hi-lo)*100)),s=Math.floor((Date.now()-p.opened)/1000);
+    const trail=p.peak>=S.trailStart?` · takip: zirve ${pct(p.peak)}, satış ${pct(p.peak-S.trail)}`:"";
     return `<div class="prow"><div class="r1"><span class="sym">${esc(p.symbol)}</span><span class="num muted">${money(p.current)}</span><span class="pl num ${cls(p.plpc)}">${pct(p.plpc)}</span></div>
     <div class="range"><div class="z" style="left:${z}%"></div><div class="m" style="left:${k}%"></div></div>
-    <div class="range-l"><span>zarar kes ${pct(-S.sl)}</span><span>${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}</span><span>kâr al ${pct(S.tp)}</span></div>
-    <div class="r2"><span class="num">${(+p.qty).toFixed(3)} adet</span><span class="num">giriş ${money(p.entry)}</span><span class="num ${cls(p.plpc)}">${sMoney((p.current-p.entry)*p.qty)}</span></div>
-    <div class="why">${esc(p.news)}</div></div>`}).join("");
+    <div class="range-l"><span>zarar kes ${pct(-S.sl)}</span><span>${Math.floor(s/60)}:${String(s%60).padStart(2,"0")} / ${S.maxHoldMin}dk</span><span>kâr al ${pct(+S.tp)}</span></div>
+    <div class="r2"><span class="num">giriş ${money(p.entry)}</span><span class="num ${cls(p.plpc)}">${sMoney((p.current*(1-S.spread/100)-p.entry)*p.qty)}</span></div>
+    <div class="why">${esc(p.news)}${trail}</div></div>`}).join("");
 }
 function renderTape(){
   const q=Object.entries(V.quotes);if(!q.length){$("tape").innerHTML='<span class="tk"><span>fiyatlar yükleniyor…</span></span>';return}
-  const h=q.map(([s,x])=>`<span class="tk"><b>${esc(s)}</b><span>${x.price.toFixed(2)}</span><span class="${cls(x.change)}">${pct(x.change)}</span></span>`).join("");
-  const key=q.map(([s,x])=>s+x.price).join();if($("tape")._k===key)return;$("tape")._k=key;$("tape").innerHTML=h+h;
+  const key=q.map(([s,x])=>s+x.price).join();if($("tape")._k===key)return;$("tape")._k=key;
+  const h=q.map(([s,x])=>`<span class="tk"><b>${esc(s)}</b><span>${x.price.toFixed(2)}</span><span class="${cls(x.change)}">${pct(x.change)}</span></span>`).join("");$("tape").innerHTML=h+h;
 }
 const dayStart=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime()};
 const sumFrom=t=>V.trades.filter(x=>x.sellTime>=t).reduce((a,x)=>a+x.pnl,0);
@@ -391,127 +457,110 @@ function setVal(id,v,f=sMoney){$(id).textContent=f(v);$(id).className="num "+cls
 function renderTop(){
   $("equity").textContent=money(V.equity);
   $("btnStart").style.display=V.running?"none":"";$("btnStop").style.display=V.running?"":"none";
-  const d=$("mktDot");d.className="dot "+(V.marketOpen===null?"":V.marketOpen?"on":"off");
+  $("mktDot").className="dot "+(V.marketOpen===null?"":V.marketOpen?"on":"off");
   $("mktTxt").innerHTML=V.error?`<span class="err">${esc(V.error)}</span>`:(V.marketOpen===null?"bağlanıyor":V.marketOpen?"Piyasa açık":"Piyasa kapalı")+(V.running?" · çalışıyor":" · durdu");
   $("kCash").textContent=money(V.cash);$("kOpen").textContent=V.positions.length;setVal("kToday",sumFrom(dayStart()));
-  const w=V.trades.filter(t=>t.pnl>0).length;$("kRate").textContent=V.trades.length?"%"+Math.round(w/V.trades.length*100):"—";
-  $("newsStat").innerHTML=V.news.length?`<b>${V.news.length}</b> haber · son ${hm(V.news[0].time)}`:"taranıyor";
+  const td=V.trades.filter(t=>t.sellTime>=dayStart()),w=td.filter(t=>t.pnl>0).length;
+  $("kRate").textContent=td.length?`${td.length} · %${Math.round(w/td.length*100)}`:"0 · —";
+  $("radarStat").innerHTML=`<b>${V.radar.length}</b> hisse · <b>${V.signals.length}</b> sinyal`;
   $("tradeStat").innerHTML=V.running?`<b>${V.positions.length}</b> açık · <b>${V.trades.length}</b> işlem`:"durduruldu";
-  $("hudScan").textContent=V.scans;$("hudSrc").textContent=MODE==="live"?"YAHOO":"SİMÜLASYON";
-  $("hudThr").textContent="+"+S.threshold;$("hudTp").textContent=pct(S.tp);$("hudSl").textContent=pct(-S.sl);$("hudMax").textContent=S.maxPos;
+  $("hudScan").textContent=V.scans;$("hudMom").textContent=pct(+S.momThr);$("hudVol").textContent=(+S.volMult).toFixed(1)+"x";
+  $("hudTp").textContent=pct(+S.tp);$("hudSl").textContent=pct(-S.sl);$("hudTr").textContent=(+S.trail).toFixed(2)+"%";
   O[0].busy=V.running?1:0;O[1].busy=V.positions.length?1:0;
 }
+const RC={"KÂR AL":"p","ZARAR KES":"n","İVME BİTTİ":"b"};
+function tradeRows(list,withQty=true){return list.length?list.slice().reverse().map(t=>`<tr><td><span class="sym" style="padding:3px 8px">${esc(t.symbol)}</span></td>
+  <td class="n">${dt(t.buyTime)}</td><td class="n">${dt(t.sellTime)}</td><td class="n">${money(t.entry)}</td><td class="n">${money(t.exit)}</td>
+  ${withQty?`<td class="n">${(+t.qty).toFixed(3)}</td>`:""}<td class="n ${cls(t.pnl)}">${sMoney(t.pnl)}</td><td class="n ${cls(t.pnlPct)}">${pct(t.pnlPct)}</td>
+  <td><span class="rs ${RC[t.reason]||"o"}">${esc(t.reason)}</span></td><td class="nw" title="${esc(t.news)}">${esc(t.news)}</td></tr>`).join("")
+  :`<tr><td colspan="10" class="empty">Henüz kapanmış işlem yok</td></tr>`}
 function renderPL(){
   const n=new Date(),d0=dayStart(),w0=d0-((n.getDay()+6)%7)*864e5;
   setVal("cToday",sumFrom(d0));setVal("cWeek",sumFrom(w0));setVal("cTotal",sumFrom(0));
   const w=V.trades.filter(t=>t.pnl>0).length;$("cWL").innerHTML=`<span class="up">${w}</span> / <span class="down">${V.trades.length-w}</span>`;
   setVal("cAvg",V.trades.length?sumFrom(0)/V.trades.length:0);
-  const rc={"KÂR AL":"p","ZARAR KES":"n"};
-  $("tbody").innerHTML=V.trades.length?V.trades.slice().reverse().map(t=>`<tr><td><span class="sym" style="padding:3px 8px">${esc(t.symbol)}</span></td>
-    <td class="n">${dt(t.buyTime)}</td><td class="n">${dt(t.sellTime)}</td><td class="n">${money(t.entry)}</td><td class="n">${money(t.exit)}</td>
-    <td class="n">${(+t.qty).toFixed(3)}</td><td class="n ${cls(t.pnl)}">${sMoney(t.pnl)}</td><td class="n ${cls(t.pnlPct)}">${pct(t.pnlPct)}</td>
-    <td><span class="rs ${rc[t.reason]||"o"}">${esc(t.reason)}</span></td><td class="nw" title="${esc(t.news)}">${esc(t.news)}</td></tr>`).join("")
-    :'<tr><td colspan="10" class="empty">Henüz kapanmış işlem yok</td></tr>';
-  chart();
+  $("tbody").innerHTML=tradeRows(V.trades);
+  let s=0;drawLine($("chart"),[0,...V.trades.map(t=>s+=t.pnl)],"İşlemler kapandıkça grafik burada oluşacak");
 }
-function chart(){
-  const c=$("chart"),r=c.getBoundingClientRect();if(!r.width)return;const d=Math.min(devicePixelRatio||1,2);
+function drawLine(c,p,emptyMsg){
+  const r=c.getBoundingClientRect();if(!r.width)return;const d=Math.min(devicePixelRatio||1,2);
   c.width=r.width*d;c.height=r.height*d;const x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);
-  const w=r.width,h=r.height,L=54,Rp=8,Tp=10,Bp=22;let s=0;const p=[0,...V.trades.map(t=>s+=t.pnl)];
+  const w=r.width,h=r.height,L=58,Rp=8,Tp=10,Bp=22;
   let mn=Math.min(0,...p),mx=Math.max(0,...p);if(mx-mn<1){mx+=1;mn-=1}const rg=mx-mn;
   const X=i=>L+(w-L-Rp)*(p.length>1?i/(p.length-1):0),Y=v=>Tp+(h-Tp-Bp)*(1-(v-mn)/rg);
   x.font="11px JetBrains Mono, monospace";x.textAlign="right";
   for(let k=0;k<=4;k++){const v=mn+rg*k/4,y=Y(v);x.strokeStyle="rgba(255,255,255,.05)";x.beginPath();x.moveTo(L,y);x.lineTo(w-Rp,y);x.stroke();x.fillStyle="#4d5866";x.fillText((v<0?"−":"")+"$"+Math.abs(v).toFixed(0),L-10,y+4)}
   x.strokeStyle="rgba(255,255,255,.18)";x.setLineDash([3,4]);x.beginPath();x.moveTo(L,Y(0));x.lineTo(w-Rp,Y(0));x.stroke();x.setLineDash([]);
-  if(p.length<2){x.textAlign="center";x.fillStyle="#4d5866";x.font="13px Inter, sans-serif";x.fillText("İşlemler kapandıkça grafik burada oluşacak",w/2,h/2);return}
+  if(p.length<2){x.textAlign="center";x.fillStyle="#4d5866";x.font="13px Inter, sans-serif";x.fillText(emptyMsg,w/2,h/2);return}
   const col=p[p.length-1]>=0?"62,230,160":"255,92,122",gr=x.createLinearGradient(0,Tp,0,h-Bp);gr.addColorStop(0,`rgba(${col},.22)`);gr.addColorStop(1,`rgba(${col},0)`);
   x.beginPath();p.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.lineTo(X(p.length-1),Y(mn));x.lineTo(X(0),Y(mn));x.fillStyle=gr;x.fill();
   x.beginPath();p.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.strokeStyle=`rgb(${col})`;x.lineWidth=1.8;x.lineJoin="round";x.stroke();
-  const lx=X(p.length-1),ly=Y(p[p.length-1]);x.fillStyle=`rgb(${col})`;x.beginPath();x.arc(lx,ly,3.5,0,7);x.fill();x.fillStyle=`rgba(${col},.2)`;x.beginPath();x.arc(lx,ly,8,0,7);x.fill();
+  const lx=X(p.length-1),ly=Y(p[p.length-1]);x.fillStyle=`rgb(${col})`;x.beginPath();x.arc(lx,ly,3.5,0,7);x.fill();
 }
-function renderAll(){renderTop();renderNews();renderPositions();renderTape();if($("v-pl").classList.contains("on"))renderPL()}
+function renderAll(){renderTop();renderRadar();renderNews();renderPositions();renderTape();if($("v-pl").classList.contains("on"))renderPL()}
 
-/* ============ OLAYLAR (iki mod için ortak) ============ */
-const seenN=new Set(),seenP=new Set();let seenT=-1;
+/* ============ OLAYLAR ============ */
+let prevSig=new Set(),prevPos=new Set(),prevT=-1;
 function events(){
-  const fresh=V.news.filter(n=>!seenN.has(n.id));
-  if(seenT>=0&&fresh.length){const n=fresh[0];hit(0,n.score>0?GRN:n.score<0?RED:ICE,1)}
-  if(seenT>=0)for(const p of V.positions)if(!seenP.has(p.symbol)){signal(GRN);log(`ALIM  ${p.symbol}  ${money(p.entry)}`,"bu")}
-  if(seenT>=0)for(const t of V.trades.slice(seenT)){const c=t.reason==="KÂR AL"?BLU:t.reason==="ZARAR KES"?RED:AMB;hit(1,c,1);log(`SATIŞ ${t.symbol}  ${t.reason}  ${sMoney(t.pnl)}`,t.pnl>0?"se":"lo")}
-  fresh.forEach(n=>seenN.add(n.id));seenP.clear();V.positions.forEach(p=>seenP.add(p.symbol));seenT=V.trades.length;
+  if(prevT>=0){
+    const ns=V.signals.filter(s=>!prevSig.has(s));if(ns.length){hit(0,GRN,1.2);log(`SİNYAL ${ns.join(", ")}`)}
+    for(const p of V.positions)if(!prevPos.has(p.symbol)){signal(GRN);log(`ALIM  ${p.symbol}  ${money(p.entry)}`,"bu")}
+    for(const t of V.trades.slice(prevT)){const c=t.reason==="KÂR AL"?GRN:t.reason==="ZARAR KES"?RED:t.reason==="İVME BİTTİ"?BLU:AMB;hit(1,c,1);log(`SATIŞ ${t.symbol}  ${t.reason}  ${sMoney(t.pnl)}`,t.pnl>0?"se":"lo")}
+  }
+  prevSig=new Set(V.signals);prevPos=new Set(V.positions.map(p=>p.symbol));prevT=V.trades.length;
 }
 
-/* ============ DEMO ============ */
-const NAMES={AAPL:"Apple",NVDA:"Nvidia",TSLA:"Tesla",MSFT:"Microsoft",AMZN:"Amazon",META:"Meta",GOOGL:"Alphabet",AMD:"AMD",NFLX:"Netflix",PLTR:"Palantir"};
-const BASE={AAPL:230,NVDA:140,TSLA:350,MSFT:430,AMZN:210,META:600,GOOGL:175,AMD:130,NFLX:900,PLTR:70};
-const TP_=["{N} beats earnings expectations, raises guidance","{N} shares surge after record quarterly revenue","Analysts upgrade {N} to outperform","{N} announces $10B buyback program","{N} wins major government contract","{N} unveils breakthrough AI chip","{N} partnership deal approved by regulators","{N} soars as demand stays strong"];
-const TN_=["{N} misses revenue estimates, shares fall","Regulators open probe into {N}","{N} announces layoffs amid weak demand","Analysts downgrade {N} citing slowing growth","{N} faces lawsuit over data practices","{N} recalls products, warns on profit"];
-const TZ_=["{N} to present at investor conference next week","{N} CEO interviewed on market outlook","{N} schedules quarterly earnings call","{N} opens new office in Europe"];
-let D;
-const gs=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283*v)};
-function dInit(fresh){D=fresh?null:load("hisse_demo",null);if(!D||!D.prices){D={cash:S.startCash,pos:{},trades:[],news:[],prices:{},open:{},bias:{},id:1,scans:0};
-  for(const s in BASE){D.prices[s]=BASE[s]*(1+(Math.random()-.5)*.03);D.open[s]=D.prices[s]}}D.bias={}}
-function dTick(){const now=Date.now();
-  for(const s in D.prices){const b=D.bias[s]&&D.bias[s].u>now?D.bias[s].v:0;D.prices[s]*=1+b+gs()*.0011}
-  if(V.running)for(const s of Object.keys(D.pos)){const p=D.pos[s],ex=D.prices[s]*(1-S.spread/100),pl=(ex-p.entry)/p.entry*100;
-    const why=pl>=S.tp?"KÂR AL":pl<=-S.sl?"ZARAR KES":(now-p.opened)/6e4>=S.maxHoldMin?"SÜRE DOLDU":null;if(why)dSell(s,why)}
-  D.scans++;dSync()}
-function dNews(){const k=Object.keys(NAMES),s=k[Math.random()*k.length|0],r=Math.random(),kind=r<.42?"p":r<.75?"n":"z";
-  const arr=kind==="p"?TP_:kind==="n"?TN_:TZ_,h=arr[Math.random()*arr.length|0].replace("{N}",NAMES[s]),u=Date.now()+(20+Math.random()*40)*1e3;
-  if(kind==="p")D.bias[s]={v:Math.random()<.6?.0007:-.0004,u};if(kind==="n")D.bias[s]={v:Math.random()<.7?-.0007:.0003,u};
-  const it={id:"d"+D.id++,time:Date.now(),symbols:[s],headline:h,score:scoreHeadline(h)};D.news.unshift(it);D.news.length=Math.min(D.news.length,60);
-  if(V.running&&it.score>=S.threshold)dBuy(s,it);dSync();setTimeout(dNews,2800+Math.random()*4200)}
-function dBuy(s,it){if(D.pos[s]){log(`${s} zaten elde, atlandı`);return}if(Object.keys(D.pos).length>=S.maxPos){log(`Pozisyon dolu, ${s} atlandı`);return}
-  if(D.cash<S.amount){log("Nakit yetersiz");return}const pr=D.prices[s]*(1+S.spread/100);D.cash-=S.amount;
-  D.pos[s]={qty:S.amount/pr,entry:pr,opened:Date.now(),news:it.headline};it.bought=true}
-function dSell(s,why){const p=D.pos[s],ex=D.prices[s]*(1-S.spread/100);D.cash+=ex*p.qty;delete D.pos[s];
-  D.trades.push({symbol:s,buyTime:p.opened,sellTime:Date.now(),entry:p.entry,exit:ex,qty:p.qty,pnl:(ex-p.entry)*p.qty,pnlPct:(ex-p.entry)/p.entry*100,reason:why,news:p.news})}
-function dSync(){V.marketOpen=true;V.scans=D.scans;V.news=D.news;V.trades=D.trades;V.cash=D.cash;V.error=null;
-  V.positions=Object.entries(D.pos).map(([s,p])=>({symbol:s,qty:p.qty,entry:p.entry,current:D.prices[s],plpc:(D.prices[s]*(1-S.spread/100)-p.entry)/p.entry*100,opened:p.opened,news:p.news}));
-  V.equity=D.cash+V.positions.reduce((a,p)=>a+p.qty*p.current,0);
-  V.quotes={};for(const s in D.prices)V.quotes[s]={price:D.prices[s],change:(D.prices[s]-D.open[s])/D.open[s]*100};
-  events();store("hisse_demo",D);renderAll()}
-
-/* ============ CANLI (bot.py) ============ */
+/* ============ SUNUCU ============ */
 async function api(path,body){const r=await fetch(path,body!==undefined?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-store"});
   if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);return r.json()}
-async function poll(){try{const s=await api("/api/state");
-  Object.assign(V,{running:s.running,marketOpen:s.market_open,cash:s.cash,equity:s.equity,news:s.news,positions:s.positions,trades:s.trades,quotes:s.quotes,scans:s.scans,error:s.error});
-  S=Object.assign(S,s.settings);events();renderAll()}catch(e){V.error="Motor kapalı — baslat.bat penceresi açık mı?";renderTop()}}
+let filled=false;
+async function poll(){try{const s=await api("/api/state");$("offline").style.display="none";
+  Object.assign(V,{running:s.running,marketOpen:s.market_open,cash:s.cash,equity:s.equity,news:s.news,positions:s.positions,trades:s.trades,quotes:s.quotes,radar:s.radar,signals:s.signals,scans:s.scans,error:s.error});
+  S=s.settings;if(!filled){fill();filled=true}events();renderAll()}catch(e){$("offline").style.display="flex"}}
 
-/* ============ KONTROLLER ============ */
-function fill(){$("sThreshold").value=S.threshold;$("sAmount").value=S.amount;$("sMaxPos").value=S.maxPos;$("sTp").value=S.tp;$("sSl").value=S.sl;
-  $("sHold").value=S.maxHoldMin;$("sSpread").value=S.spread;$("sStart").value=S.startCash;$("sWatch").value=(S.watchlist||[]).join(" ")}
-function read(){const n=(id,d)=>{const v=parseFloat($(id).value);return isNaN(v)?d:v};
-  return{threshold:n("sThreshold",2),amount:n("sAmount",1000),maxPos:n("sMaxPos",3),tp:n("sTp",1),sl:n("sSl",.5),maxHoldMin:n("sHold",30),
-    spread:n("sSpread",.05),startCash:n("sStart",100000),watchlist:$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean)}}
+/* ============ GERİYE DÖNÜK TEST ============ */
+let btTimer=null;
+$("btnBt").onclick=async()=>{try{await api("/api/backtest",{days:+$("btDays").value});$("btnBt").disabled=true;btPoll();btTimer=setInterval(btPoll,800)}catch(e){toast(e.message)}};
+async function btPoll(){const b=await api("/api/backtest");
+  $("btMsg").innerHTML=b.running?`<span class="spin"></span>${esc(b.progress)}`:esc(b.progress||"");
+  if(!b.running){clearInterval(btTimer);$("btnBt").disabled=false;if(b.result)showBt(b.result)}}
+function showBt(r){
+  $("btRes").style.display="block";
+  setVal("bTotal",r.total);$("bCount").textContent=r.count;$("bRate").textContent="%"+Math.round(r.rate);setVal("bAvg",r.avg);setVal("bDD",r.maxdd);
+  $("bMeta").textContent=`${r.days} gün · ${r.symbols} hisse`;
+  $("bReasons").textContent=Object.entries(r.reasons).map(([k,v])=>`${k.toLowerCase()} ${v}`).join(" · ");
+  $("bDays").innerHTML=r.perDay.map(d=>`<tr><td class="n">${d.day}</td><td class="n">${d.n}</td><td class="n">%${d.n?Math.round(d.win/d.n*100):0}</td><td class="n ${cls(d.pnl)}">${sMoney(d.pnl)}</td></tr>`).join("")||'<tr><td colspan="4" class="empty">İşlem yok</td></tr>';
+  $("bTrades").innerHTML=tradeRows(r.trades,false);
+  drawLine($("btChart"),[0,...r.curve],"Bu ayarlarla hiç işlem olmadı");
+  $("btMsg").textContent=r.count?`${r.days} günde ${r.count} işlem · toplam ${sMoney(r.total)}`:"Bu ayarlarla hiç işlem olmadı, eşikleri gevşetmeyi dene";
+}
+
+/* ============ AYARLAR ============ */
+const F={sMomThr:"momThr",sVolMult:"volMult",sBuyScore:"buyScore",sMaxChase:"maxChase",sCooldown:"cooldownMin",sTp:"tp",sSl:"sl",sHold:"maxHoldMin",
+  sTrailStart:"trailStart",sTrail:"trail",sAmount:"amount",sMaxPos:"maxPos",sSpread:"spread",sStart:"startCash"};
+function fill(){for(const id in F)$(id).value=S[F[id]];$("sNews").checked=!!S.newsBoost;$("sWatch").value=(S.watchlist||[]).join(" ")}
+function read(){const o={};for(const id in F){const v=parseFloat($(id).value);if(!isNaN(v))o[F[id]]=v}
+  o.newsBoost=$("sNews").checked;o.watchlist=$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);return o}
 $("btnSave").onclick=async()=>{const s=read();if(s.sl>=s.tp)toast("Not: zarar kes, kâr alınandan küçük olmalı");
-  if(MODE==="live"){try{await api("/api/settings",s);Object.assign(S,s);toast("Kaydedildi");poll()}catch(e){toast("Kaydedilemedi: "+e.message)}}
-  else{Object.assign(S,s);store("hisse_settings",S);toast("Kaydedildi");renderAll()}};
-$("btnStart").onclick=async()=>{if(MODE==="live"){try{await api("/api/start",{});poll()}catch(e){toast(e.message)}}else{V.running=true;dSync()}
-  log("Bot başlatıldı");hit(0,ICE,.8)};
-$("btnStop").onclick=async()=>{if(MODE==="live"){await api("/api/stop",{sell_all:false});poll()}else{V.running=false;dSync()}log("Bot durdu, pozisyonlar bırakıldı")};
-$("btnSellAll").onclick=async()=>{if(MODE==="live"){await api("/api/stop",{sell_all:true});poll()}else{V.running=false;for(const s of Object.keys(D.pos))dSell(s,"ELLE SATIŞ");dSync()}
-  toast("Durduruldu, hepsi satılıyor")};
-$("btnReset").onclick=async()=>{if(!confirmReset())return;if(MODE==="live"){await api("/api/reset",{});poll()}else{V.running=false;dInit(true);seenT=-1;dSync()}toast("Cüzdan sıfırlandı")};
-let resetArm=0;function confirmReset(){if(Date.now()-resetArm<3000)return true;resetArm=Date.now();toast("Emin misin? Sıfırlamak için tekrar bas");return false}
-$("btnCsv").onclick=()=>{const rows=[["Hisse","Alış","Satış","Alış $","Satış $","Adet","K/Z $","K/Z %","Neden","Haber"]];
+  try{await api("/api/settings",s);toast("Kaydedildi");filled=false;poll()}catch(e){toast("Kaydedilemedi: "+e.message)}};
+$("btnStart").onclick=async()=>{try{await api("/api/start",{});log("Bot başlatıldı");hit(0,ICE,.8);poll()}catch(e){toast(e.message)}};
+$("btnStop").onclick=async()=>{await api("/api/stop",{sell_all:false});log("Bot durdu, pozisyonlar bırakıldı");poll()};
+$("btnSellAll").onclick=async()=>{await api("/api/stop",{sell_all:true});toast("Durduruldu, hepsi satılıyor");poll()};
+let resetArm=0;
+$("btnReset").onclick=async()=>{if(Date.now()-resetArm>3000){resetArm=Date.now();toast("Emin misin? Sıfırlamak için tekrar bas");return}
+  await api("/api/reset",{});prevT=-1;toast("Cüzdan sıfırlandı");poll()};
+$("btnCsv").onclick=()=>{const rows=[["Hisse","Alış","Satış","Alış $","Satış $","Adet","K/Z $","K/Z %","Neden","Sinyal"]];
   for(const t of V.trades)rows.push([t.symbol,dt(t.buyTime),dt(t.sellTime),t.entry.toFixed(2),t.exit.toFixed(2),(+t.qty).toFixed(4),t.pnl.toFixed(2),t.pnlPct.toFixed(2),t.reason,t.news]);
   const csv="﻿"+rows.map(r=>r.map((c,i)=>{let v=String(c);if(i>=3&&i<=7)v=v.replace(".",",");return `"${v.replace(/"/g,'""')}"`}).join(";")).join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="hisse-islemler.csv";a.click()};
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));
   if(b.dataset.v==="pl")renderPL();if(b.dataset.v==="set")fill();if(b.dataset.v==="main")setTimeout(rs,0)});
-addEventListener("resize",()=>{if($("v-pl").classList.contains("on"))chart()});
+addEventListener("resize",()=>{if($("v-pl").classList.contains("on"))renderPL()});
 setInterval(renderPositions,1000);
 
-/* ============ AÇILIŞ ============ */
-(async()=>{
-  if(location.protocol!=="file:")try{const r=await fetch("/api/status",{cache:"no-store"});if(r.ok&&(await r.json()).mode==="live")MODE="live"}catch(e){}
-  if(MODE==="live"){document.body.classList.add("live");$("mode").textContent="CANLI · SAHTE PARA";$("mode").className="pill live";log("Canlı moda bağlanıldı · Yahoo Finance");poll();setInterval(poll,2000)}
-  else{dInit(false);log("Demo modu · uydurma veri");dSync();setInterval(dTick,1000);setTimeout(dNews,1200)}
-  fill();
-})();
+if(location.protocol==="file:")$("offline").style.display="flex";
+else{poll();setInterval(poll,2000);api("/api/backtest").then(b=>{if(b.result)showBt(b.result)}).catch(()=>{})}
 </script>
 </body>
 </html>

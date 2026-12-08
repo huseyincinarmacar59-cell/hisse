@@ -1,6 +1,6 @@
-# HİSSE · otonom haber botu
+# HİSSE · momentum + haber botu
 
-Gerçek ABD borsası haberlerini tarar, olumlu habere göre alım yapar, kâr al / zarar kes kurallarıyla satar.
+ABD borsasında 50 hisseyi dakika dakika izler. Hızla yükselen ve hacmi patlayan hisseyi alır (olumlu haber varsa ek puan, olumsuz haber varsa almaz), kâr al / zarar kes / ivme bitti kurallarıyla satar. **Geriye Dönük Test** sekmesi aynı kuralları son 5 günün gerçek verisinde dener.
 **Alım satım tamamen sahte parayla**, bilgisayarındaki cüzdanda yapılır. Hiçbir aracı kuruma bağlanmaz.
 
 ## Çalıştırma
@@ -10,9 +10,8 @@ Gerçek ABD borsası haberlerini tarar, olumlu habere göre alım yapar, kâr al
 
 Hesap, API anahtarı, ek kütüphane gerekmez.
 
-- Haber ve fiyatlar: Yahoo Finance
+- Fiyat, hacim ve haberler: Yahoo Finance
 - ABD borsası Türkiye saatiyle yaklaşık 17:30–00:00 arası açık. Kapalıyken bot sadece haber toplar.
-- `index.html`'i doğrudan açarsan **demo modu** çalışır (uydurma veri).
 
 ## Dosyalar
 - `bot.py` motor ve yerel sunucu
