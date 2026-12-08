@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HİSSE · momentum botu</title>
+<title>HİSSE · trader botu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -167,7 +167,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 }
 
 /* --- momentum sürümü ek stiller --- */
-.rrow{display:grid;grid-template-columns:58px 1fr 64px 64px 52px 40px 34px 92px;gap:10px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--hair);font-size:12.5px}
+.rrow{display:grid;grid-template-columns:58px 1fr 64px 64px 52px 40px 34px 64px 92px;gap:10px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--hair);font-size:12.5px}
 .rrow.head{font-size:10.5px;color:var(--mu2);letter-spacing:.04em;padding-top:10px;padding-bottom:10px;position:sticky;top:0;background:#070a0e;z-index:1}
 .rrow.sig{background:linear-gradient(90deg,rgba(62,230,160,.09),transparent 70%);box-shadow:inset 2px 0 0 var(--g)}
 .rrow .why{font-size:11px;color:var(--mu2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -181,6 +181,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 .ncard .nrow{grid-template-columns:44px 52px 1fr 54px}
 .f.chk{display:flex;flex-direction:column;justify-content:center}
 .toggle{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;color:var(--tx)}
+.f label.toggle{display:flex;margin-bottom:0}
 .toggle input{display:none}
 .toggle span{width:38px;height:22px;border-radius:12px;background:rgba(255,255,255,.1);position:relative;transition:.2s;flex:none}
 .toggle span::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--tx);transition:.2s}
@@ -197,6 +198,21 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 .offline{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(4,6,10,.92);backdrop-filter:blur(6px)}
 .offline div{max-width:460px;text-align:center;line-height:1.7;color:var(--mu)}
 .offline b{display:block;color:var(--tx);font-size:18px;margin-bottom:8px}
+.riskbar{display:flex;gap:22px;flex-wrap:wrap;align-items:center;margin-top:12px;padding:12px 20px;border:1px solid var(--hair);border-radius:12px;background:var(--s1);font-size:12.5px;color:var(--mu)}
+.riskbar b{color:var(--tx);font-weight:500;font-family:var(--mono)}
+.riskbar .warn{color:var(--a)}
+.stag{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.06em;padding:2px 7px;border-radius:5px;margin-left:6px;vertical-align:1px}
+.stag.orb{color:var(--a);background:rgba(255,207,102,.1)}.stag.mom{color:var(--ice);background:rgba(139,233,255,.1)}
+.chip{display:inline-block;font-size:11px;padding:3px 9px;border-radius:99px;margin:2px 4px 2px 0;background:rgba(62,230,160,.1);color:var(--g)}
+.chip.o{background:rgba(255,207,102,.1);color:var(--a)}.chip.b{background:rgba(110,168,255,.12);color:var(--b)}
+.orbc{font-family:var(--mono);font-size:10.5px;text-align:center;color:var(--mu2)}.orbc.k{color:var(--a);font-weight:600}
+.tmline{font-family:var(--mono);font-size:11px;color:var(--mu);margin-top:6px}
+.runs td,.runs th{text-align:right}.runs td:first-child,.runs th:first-child{text-align:left}
+.runs tr{cursor:pointer}.runs tr.sel td{background:rgba(139,233,255,.06)}.runs tr:hover td{background:rgba(255,255,255,.03)}
+.inl{display:flex;gap:10px;align-items:center;padding:18px 20px;flex-wrap:wrap}
+.inl input,.f select{font:500 14px var(--mono);color:var(--tx);background:#080b10;border:1px solid var(--hair2);border-radius:8px;padding:8px 10px;outline:none}
+.f select{width:100%;font-size:14px}
+.watch{color:var(--a);font-weight:600}
 @media (max-width:960px){.rrow{grid-template-columns:52px 1fr 58px 58px 44px;}.rrow>:nth-child(6),.rrow>:nth-child(7),.rrow>:nth-child(8){display:none}}
 </style>
 </head>
@@ -204,7 +220,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 <div class="wrap">
   <div class="top">
     <div class="logo"><div class="mark"></div><span class="word">HİSSE</span></div>
-    <span class="sub">momentum + haber botu</span>
+    <span class="sub">momentum · açılış kırılımı · 11 skill</span>
     <span class="pill live" id="mode">CANLI · SAHTE PARA</span>
     <div class="grow"></div>
     <div class="mkt"><span class="dot" id="mktDot"></span><span id="mktTxt">—</span></div>
@@ -216,8 +232,11 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 
   <div class="nav">
     <button class="on" data-v="main">Kontrol</button>
+    <button data-v="scan">Tarayıcı</button>
     <button data-v="pl">Kâr / Zarar</button>
     <button data-v="bt">Geriye Dönük Test</button>
+    <button data-v="an">Bilanço</button>
+    <button data-v="cg">Kongre</button>
     <button data-v="set">Ayarlar</button>
   </div>
 
@@ -237,6 +256,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
       <div class="kpi"><small>Bugünkü K/Z</small><b class="num" id="kToday">$0</b></div>
       <div class="kpi"><small>Bugün işlem · başarı</small><b class="num" id="kRate">—</b></div>
     </div>
+    <div class="riskbar" id="riskbar">risk durumu yükleniyor</div>
 
     <div class="cols">
       <div>
@@ -291,6 +311,8 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
       </div>
     </div>
     <div id="btRes" style="display:none">
+      <div class="card" style="margin-top:18px"><div class="ch"><h3>Strateji karşılaştırması</h3><span class="meta">satıra tıkla, ayrıntısı aşağıda</span></div>
+        <table class="runs"><thead><tr><th>Strateji</th><th>İşlem</th><th>Başarı</th><th>Toplam K/Z</th><th>Ortalama</th><th>En büyük düşüş</th></tr></thead><tbody id="bRuns"></tbody></table></div>
       <div class="stats">
         <div class="kpi"><small>Toplam K/Z</small><b class="num" id="bTotal">$0</b></div>
         <div class="kpi"><small>İşlem sayısı</small><b class="num" id="bCount">0</b></div>
@@ -307,8 +329,38 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
         <div class="ch"><h3>Test işlemleri</h3><span class="meta">son 400</span></div>
         <div class="scroll" style="max-height:420px"><table><thead><tr><th>Hisse</th><th>Alış</th><th>Satış</th><th>Alış $</th><th>Satış $</th><th>K/Z $</th><th>K/Z %</th><th>Neden</th><th>Sinyal</th></tr></thead><tbody id="bTrades"></tbody></table></div>
       </div>
-      <div class="info">Test geçmiş haberleri bilemediği için <b>sadece fiyat kurallarıyla</b> çalışır. Mum içi fiyat bilinmediği için aynı dakikada hem kâr al hem zarar kes seviyesine değilmişse temkinli davranıp zarar kes sayılır. Geçmişte işleyen bir ayar gelecekte de işleyecek diye bir garanti yok.</div>
+      <div class="info">Test geçmiş haberleri bilemediği için <b>sadece fiyat kurallarıyla</b> çalışır; Time Machine filtresi ve bilanço günü kontrolü testte uygulanmaz, risk ve bütçe kuralları uygulanır. Mum içi fiyat bilinmediği için aynı dakikada hem kâr al hem zarar kes seviyesine değilmişse temkinli davranıp zarar kes sayılır. Geçmişte işleyen bir ayar gelecekte de işleyecek diye bir garanti yok.</div>
     </div>
+  </section>
+
+  <!-- TARAYICI -->
+  <section class="view" id="v-scan">
+    <div class="card" style="margin-top:22px">
+      <div class="ch"><h3>Günlük kurulumlar + açılış kırılımı</h3><span class="meta" id="scanMeta"></span></div>
+      <div class="inl" style="border-bottom:1px solid var(--hair)"><button class="btn sm" id="btnScan">Yeniden tara</button><span class="bt-msg">Günlük kapanışlardan: 20 gün zirve kırılımı, boğa bayrağı, 20 gün ortalamayı geri alma, aşırı satım. Sağda bugünkü açılış aralığı durumu.</span></div>
+      <div class="scroll" style="max-height:640px"><table><thead><tr><th>Hisse</th><th>Fiyat</th><th>Gün %</th><th>Kurulumlar</th><th>RSI</th><th>20g zirve</th><th>20g ort.</th><th>Açılış aralığı</th></tr></thead><tbody id="scanBody"></tbody></table></div>
+    </div>
+    <div class="info">Bir tarama, kurala uyan grafiklerin listesidir, alınacak hisselerin listesi değildir.</div>
+  </section>
+
+  <!-- BİLANÇO -->
+  <section class="view" id="v-an">
+    <div class="card" style="margin-top:22px">
+      <div class="inl"><input id="anSym" placeholder="AAPL" style="width:120px;text-transform:uppercase"><button class="btn primary sm" id="btnAn">Bilançoyu getir</button><span class="bt-msg" id="anMsg">SEC'teki resmi 10-Q / 10-K rakamları, çeyrek çeyrek ve geçen yılın aynı çeyreğiyle.</span></div>
+    </div>
+    <div class="card" id="anCard" style="margin-top:18px;display:none">
+      <div class="ch"><h3 id="anTitle"></h3><span class="meta" id="anNote"></span></div>
+      <div class="scroll"><table><thead><tr><th>Dönem sonu</th><th>Gelir</th><th>Yıllık</th><th>Brüt marj</th><th>Faaliyet marjı</th><th>Net kâr</th><th>Yıllık</th><th>Net marj</th><th>EPS</th><th>Yıllık</th></tr></thead><tbody id="anBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- KONGRE -->
+  <section class="view" id="v-cg">
+    <div class="card" style="margin-top:22px">
+      <div class="inl" style="border-bottom:1px solid var(--hair)"><button class="btn primary sm" id="btnCg">Bildirimleri getir</button><span class="bt-msg" id="cgMsg">ABD Temsilciler Meclisi üyelerinin hisse işlem bildirimleri (PTR). Üye filtresi Ayarlar'da.</span></div>
+      <div class="scroll" style="max-height:640px"><table><thead><tr><th>Bildirim</th><th>Üye</th><th>Bölge</th><th>Belge</th><th>Hisseler</th></tr></thead><tbody id="cgBody"></tbody></table></div>
+    </div>
+    <div class="info">Bildirimler işlemden 45 güne kadar sonra yapılabilir. Hisse kodları PDF'ten otomatik okunur, her zaman eksiksiz çıkmayabilir, kesin bilgi için belgeyi aç.</div>
   </section>
 
   <!-- AYARLAR -->
@@ -323,6 +375,13 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
         <span class="bt-msg">Seçince alanlar dolar, sonra Kaydet'e bas.</span>
       </div>
       <div class="sgrid">
+        <div class="sec">STRATEJİ</div>
+        <div class="f"><label>Strateji</label><select id="sStrategy"><option value="both">İkisi birden</option><option value="momentum">Momentum</option><option value="orb">Açılış kırılımı (ORB)</option></select><small>ORB: ilk N dakikanın tepesinin üstünde kapanan ilk 5 dk mumda alır.</small></div>
+        <div class="f"><label>Açılış aralığı (dk)</label><input type="number" id="sOrMin" step="5" min="5"><small>ORB için aralığın süresi.</small></div>
+        <div class="f"><label>ORB hedefi (R)</label><input type="number" id="sRMult" step="0.5" min="0.5"><small>Stop aralığın ortasında, hedef riskin kaç katı.</small></div>
+        <div class="f chk"><label>ORB hacim kontrolü</label><label class="toggle"><input type="checkbox" id="sOrbVol"><span></span>Açık</label><small>Kırılım mumunun hacmi aralık ortalamasına yakın olmalı.</small></div>
+        <div class="f chk"><label>Time Machine filtresi</label><label class="toggle"><input type="checkbox" id="sTm"><span></span>Açık</label><small>Her girişten önce son 60 günün verisiyle 2.000 simülasyon. Oran kötüyse almaz.</small></div>
+        <div class="f"><label>Time Machine en az avantaj (puan)</label><input type="number" id="sTmEdge" step="1"><small>Hedefe ulaşma payı, başabaş payını kaç puan geçmeli. 0 = başabaş yeter.</small></div>
         <div class="sec">GİRİŞ · NE ZAMAN ALSIN</div>
         <div class="f"><label>İvme eşiği (% / 5 dk)</label><input type="number" id="sMomThr" step="0.05" min="0.05"><small>Son 5 dakikada en az bu kadar yükselmiş olmalı.</small></div>
         <div class="f"><label>Hacim çarpanı (x)</label><input type="number" id="sVolMult" step="0.1" min="0.5"><small>Son 3 dakikanın hacmi, önceki 30 dakikanın kaç katı olmalı.</small></div>
@@ -339,6 +398,23 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
         <div class="f"><label>İvme takibi başlangıcı (%)</label><input type="number" id="sTrailStart" step="0.05" min="0"><small>Kâr bu seviyeyi görünce takip eden stop devreye girer.</small></div>
         <div class="f"><label>Zirveden geri dönüş (%)</label><input type="number" id="sTrail" step="0.05" min="0.05"><small>Zirve kârdan bu kadar geri gelirse "ivme bitti" deyip satar.</small></div>
         <div class="f"></div>
+        <div class="sec">RİSK</div>
+        <div class="f"><label>Günlük zarar limiti ($)</label><input type="number" id="sMaxDL" step="10" min="0"><small>Bugünkü zarar buna ulaşınca yeni giriş yok. 0 = kapalı.</small></div>
+        <div class="f"><label>Günlük en fazla işlem</label><input type="number" id="sMaxTr" step="1" min="1"><small>Açık + kapanmış toplam.</small></div>
+        <div class="f"><label>En az ödül / risk</label><input type="number" id="sMinRR" step="0.1" min="0"><small>Hedef, stop mesafesinin en az kaç katı olmalı.</small></div>
+        <div class="f"><label>Giriş başlangıcı (New York)</label><input type="text" id="sNoBefore" placeholder="09:45"><small>Türkiye saatiyle +8 (kışın).</small></div>
+        <div class="f"><label>Giriş bitişi (New York)</label><input type="text" id="sNoAfter" placeholder="15:30"><small>Bu saatten sonra yeni alım yok.</small></div>
+        <div class="f"><label>Her şeyi kapat (New York)</label><input type="text" id="sFlat" placeholder="15:55"><small>Gün içi işlem: geceye pozisyon kalmaz.</small></div>
+        <div class="f wide"><label>Yasaklı hisseler</label><input type="text" id="sBlocked" placeholder="örn. GME AMC"><small>Bot bu hisselere asla girmez.</small></div>
+        <div class="sec">BÜTÇE</div>
+        <div class="f"><label>Adet hesabı</label><select id="sSizing"><option value="fixed">Sabit tutar</option><option value="risk">İşlem başı en fazla kayba göre</option></select><small>Risk modunda: adet = en fazla kayıp ÷ (giriş − stop).</small></div>
+        <div class="f"><label>İşlem başı en fazla kayıp ($)</label><input type="number" id="sMaxLoss" step="5" min="1"><small>Risk modunda kullanılır.</small></div>
+        <div class="f"><label>Tek emirde en fazla ($)</label><input type="number" id="sMaxOrder" step="100" min="10"><small>Hiçbir alım bunu geçmez.</small></div>
+        <div class="f"><label>Nakit tamponu (%)</label><input type="number" id="sBuffer" step="1" min="0"><small>Başlangıç parasının bu kadarına hiç dokunmaz.</small></div><div class="f"></div><div class="f"></div>
+        <div class="sec">HABER · BİLANÇO · KONGRE</div>
+        <div class="f wide" style="grid-column:1/3"><label>SEC kimliği (Ad Soyad e-posta)</label><input type="text" id="sSecUA" placeholder="Hüseyin Ç. ornek@mail.com"><small>SEC, 8-K bildirimleri ve bilanço verisi için kim olduğunu soruyor. Boşsa bu kısımlar kapalı kalır.</small></div>
+        <div class="f chk"><label>Bilanço gününde girme</label><label class="toggle"><input type="checkbox" id="sAvoidE"><span></span>Açık</label><small>Bugün 8-K madde 2.02 (sonuç) açıklayan hisseye girmez.</small></div>
+        <div class="f wide"><label>Takip edilen Kongre üyeleri</label><input type="text" id="sMembers" placeholder="Pelosi, Crenshaw"><small>Virgülle ayır. Boşsa hepsi listelenir.</small></div>
         <div class="sec">PARA</div>
         <div class="f"><label>İşlem başına tutar ($)</label><input type="number" id="sAmount" step="100" min="10"><small>Her alımda harcanan sahte para.</small></div>
         <div class="f"><label>En fazla açık pozisyon</label><input type="number" id="sMaxPos" step="1" min="1"><small>Aynı anda tutulan hisse sayısı.</small></div>
@@ -432,10 +508,11 @@ function renderRadar(){
   const r=V.radar;$("radarCount").textContent=`${V.signals.length} sinyal · ${r.length} hisse`;
   if(!r.length){$("radarList").innerHTML='<div class="empty">Dakikalık veriler toplanıyor</div>';return}
   const max=Math.max(+S.buyScore||2.5,5);
-  $("radarList").innerHTML=`<div class="rrow head"><span>HİSSE</span><span>DURUM</span><span style="text-align:right">FİYAT</span><span style="text-align:right">5 DK</span><span style="text-align:right">HACİM</span><span style="text-align:center">VWAP</span><span style="text-align:center">HBR</span><span style="text-align:right">PUAN</span></div>`+
+  $("radarList").innerHTML=`<div class="rrow head"><span>HİSSE</span><span>DURUM</span><span style="text-align:right">FİYAT</span><span style="text-align:right">5 DK</span><span style="text-align:right">HACİM</span><span style="text-align:center">VWAP</span><span style="text-align:center">HBR</span><span style="text-align:center">ORB</span><span style="text-align:right">PUAN</span></div>`+
   r.map(x=>`<div class="rrow${x.signal?" sig":x.why==="ADAY"?" cand":""}"><span class="sym">${esc(x.symbol)}</span><span class="why">${esc(x.why)}</span>
     <span class="n">${x.price.toFixed(2)}</span><span class="n ${cls(x.ret5)}">${pct(x.ret5)}</span><span class="n ${x.vr>=S.volMult?"up":""}">${x.vr.toFixed(1)}x</span>
     <span class="vw ${x.above?"on":""}">${x.above?"▲":"▼"}</span><span class="vw ${x.news>0?"on":""}" style="${x.news<0?"color:var(--r)":""}">${x.news?(x.news>0?"+":"")+x.news:"·"}</span>
+    <span class="orbc ${x.orb&&x.orb.state==="kırıldı"?"k":""}" title="${x.orb&&x.orb.high?"aralık "+x.orb.low.toFixed(2)+"–"+x.orb.high.toFixed(2):""}">${!x.orb?"·":x.orb.state==="kırıldı"?"KIRDI":x.orb.state==="bekliyor"?"bekliyor":"aralık"}</span>
     <span><div class="meter"><i style="width:${Math.min(100,x.score/max*100)}%"></i></div><div class="meter-l">${x.score.toFixed(1)} / ${(+S.buyScore).toFixed(1)}</div></span></div>`).join("");
 }
 function renderNews(){
@@ -447,14 +524,16 @@ function renderNews(){
 function renderPositions(){
   $("posCount").textContent=V.positions.length+" / "+(S.maxPos||"—");
   if(!V.positions.length){$("posList").innerHTML='<div class="empty">Açık pozisyon yok</div>';return}
-  const lo=-S.sl,hi=+S.tp,z=(0-lo)/(hi-lo)*100;
-  $("posList").innerHTML=V.positions.map(p=>{const k=Math.max(0,Math.min(100,(p.plpc-lo)/(hi-lo)*100)),s=Math.floor((Date.now()-p.opened)/1000);
-    const trail=p.peak>=S.trailStart?` · takip: zirve ${pct(p.peak)}, satış ${pct(p.peak-S.trail)}`:"";
-    return `<div class="prow"><div class="r1"><span class="sym">${esc(p.symbol)}</span><span class="num muted">${money(p.current)}</span><span class="pl num ${cls(p.plpc)}">${pct(p.plpc)}</span></div>
+  $("posList").innerHTML=V.positions.map(p=>{const s=Math.floor((Date.now()-p.opened)/1000),orb=p.strategy==="ORB";
+    const stop=p.stop||p.entry*(1-S.sl/100),tgt=p.target||p.entry*(1+S.tp/100);
+    const k=Math.max(0,Math.min(100,(p.current-stop)/(tgt-stop)*100)),z=Math.max(0,Math.min(100,(p.entry-stop)/(tgt-stop)*100));
+    const trail=!orb&&p.peak>=S.trailStart?` · takip: zirve ${pct(p.peak)}, satış ${pct(p.peak-S.trail)}`:"";
+    const tm=p.tm?`<div class="tmline">Time Machine: hedef %${Math.round(p.tm.p_target*100)} · stop %${Math.round(p.tm.p_stop*100)} · ${esc(p.tm.verdict)}</div>`:"";
+    return `<div class="prow"><div class="r1"><span class="sym">${esc(p.symbol)}</span><span class="stag ${orb?"orb":"mom"}">${orb?"ORB":"MOM"}</span><span class="num muted">${money(p.current)}</span><span class="pl num ${cls(p.plpc)}">${pct(p.plpc)}</span></div>
     <div class="range"><div class="z" style="left:${z}%"></div><div class="m" style="left:${k}%"></div></div>
-    <div class="range-l"><span>zarar kes ${pct(-S.sl)}</span><span>${Math.floor(s/60)}:${String(s%60).padStart(2,"0")} / ${S.maxHoldMin}dk</span><span>kâr al ${pct(+S.tp)}</span></div>
-    <div class="r2"><span class="num">giriş ${money(p.entry)}</span><span class="num ${cls(p.plpc)}">${sMoney((p.current*(1-S.spread/100)-p.entry)*p.qty)}</span></div>
-    <div class="why">${esc(p.news)}${trail}</div></div>`}).join("");
+    <div class="range-l"><span>stop ${money(stop)}</span><span>${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}${orb?" · gün sonu "+S.flatBy:" / "+S.maxHoldMin+"dk"}</span><span>hedef ${money(tgt)}</span></div>
+    <div class="r2"><span class="num">giriş ${money(p.entry)}</span><span class="num">${(+p.qty).toFixed(p.qty%1?3:0)} adet</span><span class="num ${cls(p.plpc)}">${sMoney((p.current*(1-S.spread/100)-p.entry)*p.qty)}</span></div>
+    <div class="why">${esc(p.news)}${trail}</div>${tm}</div>`}).join("");
 }
 function renderTape(){
   const q=Object.entries(V.quotes);if(!q.length){$("tape").innerHTML='<span class="tk"><span>fiyatlar yükleniyor…</span></span>';return}
@@ -477,9 +556,13 @@ function renderTop(){
   $("hudScan").textContent=V.scans;$("hudMom").textContent=pct(+S.momThr);$("hudVol").textContent=(+S.volMult).toFixed(1)+"x";
   $("hudTp").textContent=pct(+S.tp);$("hudSl").textContent=pct(-S.sl);$("hudTr").textContent=(+S.trail).toFixed(2)+"%";
   O[0].busy=V.running?1:0;O[1].busy=V.positions.length?1:0;
+  const r=V.risk;if(r){const lossHit=r.maxLoss>0&&-r.pnl>=r.maxLoss,trHit=r.trades>=r.maxTrades;
+    $("riskbar").innerHTML=`<span>New York <b>${esc(r.nyTime)}</b></span><span>Strateji <b>${{both:"Momentum + ORB",momentum:"Momentum",orb:"Açılış kırılımı"}[S.strategy]||"—"}</b></span>
+      <span class="${trHit?"warn":""}">Bugün <b>${r.trades} / ${r.maxTrades}</b> işlem</span><span class="${lossHit?"warn":""}">Günlük K/Z <b>${sMoney(r.pnl)}</b> · limit −$${r.maxLoss}</span>
+      <span>Giriş <b>${esc(r.window)}</b></span>${r.note?`<span>Son engel: <b style="color:var(--a)">${esc(r.note)}</b></span>`:""}`}
 }
-const RC={"KÂR AL":"p","ZARAR KES":"n","İVME BİTTİ":"b"};
-function tradeRows(list,withQty=true){return list.length?list.slice().reverse().map(t=>`<tr><td><span class="sym" style="padding:3px 8px">${esc(t.symbol)}</span></td>
+const RC={"KÂR AL":"p","HEDEF (2R)":"p","ZARAR KES":"n","İVME BİTTİ":"b"};
+function tradeRows(list,withQty=true){return list.length?list.slice().reverse().map(t=>`<tr><td><span class="sym" style="padding:3px 8px">${esc(t.symbol)}</span>${t.strategy?`<span class="stag ${t.strategy==="ORB"?"orb":"mom"}">${t.strategy}</span>`:""}</td>
   <td class="n">${dt(t.buyTime)}</td><td class="n">${dt(t.sellTime)}</td><td class="n">${money(t.entry)}</td><td class="n">${money(t.exit)}</td>
   ${withQty?`<td class="n">${(+t.qty).toFixed(3)}</td>`:""}<td class="n ${cls(t.pnl)}">${sMoney(t.pnl)}</td><td class="n ${cls(t.pnlPct)}">${pct(t.pnlPct)}</td>
   <td><span class="rs ${RC[t.reason]||"o"}">${esc(t.reason)}</span></td><td class="nw" title="${esc(t.news)}">${esc(t.news)}</td></tr>`).join("")
@@ -507,7 +590,43 @@ function drawLine(c,p,emptyMsg){
   x.beginPath();p.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.strokeStyle=`rgb(${col})`;x.lineWidth=1.8;x.lineJoin="round";x.stroke();
   const lx=X(p.length-1),ly=Y(p[p.length-1]);x.fillStyle=`rgb(${col})`;x.beginPath();x.arc(lx,ly,3.5,0,7);x.fill();
 }
-function renderAll(){renderTop();renderRadar();renderNews();renderPositions();renderTape();if($("v-pl").classList.contains("on"))renderPL()}
+function renderAll(){renderTop();renderRadar();renderNews();renderPositions();renderTape();if($("v-pl").classList.contains("on"))renderPL();if($("v-scan").classList.contains("on"))renderScan()}
+function renderScan(){
+  const rows=(V.scanner||[]).slice().sort((a,b)=>b.setups.length-a.setups.length||a.symbol.localeCompare(b.symbol));
+  const orb={};(V.radar||[]).forEach(r=>orb[r.symbol]=r.orb);
+  $("scanMeta").textContent=V.scannerAt?`son tarama ${hm(V.scannerAt)} · ${rows.filter(r=>r.setups.length).length} hissede kurulum`:"taranıyor";
+  $("scanBody").innerHTML=rows.map(r=>{const o=orb[r.symbol];const os=!o?"—":o.state==="kırıldı"?`<span class="chip o">kırdı ${o.high?o.high.toFixed(2):""}</span>`:o.state==="bekliyor"?`bekliyor ${o.high?"· tepe "+o.high.toFixed(2):""}`:"aralık oluşuyor";
+    return `<tr><td><span class="sym" style="padding:3px 8px">${esc(r.symbol)}</span></td><td class="n">${r.price.toFixed(2)}</td><td class="n ${cls(r.change)}">${pct(r.change)}</td>
+    <td>${r.setups.map(x=>`<span class="chip ${/aşırı/.test(x)?"b":""}">${esc(x)}</span>`).join("")||'<span class="muted">—</span>'}</td>
+    <td class="n">${r.rsi!=null?r.rsi.toFixed(0):"—"}</td><td class="n">${r.high20?r.high20.toFixed(2):"—"}</td><td class="n">${r.ma20?r.ma20.toFixed(2):"—"}</td><td>${os}</td></tr>`}).join("")||'<tr><td colspan="8" class="empty">Tarama sonucu bekleniyor</td></tr>'}
+$("btnScan").onclick=async()=>{await api("/api/scan");toast("Tarama başladı, birkaç saniye sürer")};
+/* ---- uyarılar (skill: alerts) ---- */
+let seenEv=null,actx=null;
+function beep(f=880,ms=140){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+ms/1000)}catch(e){}}
+function alerts(evs){if(seenEv===null){seenEv=new Set(evs.map(e=>e.id));return}
+  for(const e of evs){if(seenEv.has(e.id))continue;seenEv.add(e.id);
+    beep(e.kind==="sell"?660:e.kind==="limit"?330:e.kind==="bell"?990:880);
+    if(e.kind!=="buy"&&e.kind!=="sell")toast(e.text);
+    try{if(document.hidden&&"Notification"in window&&Notification.permission==="granted")new Notification("HİSSE",{body:e.text})}catch(x){}}}
+/* ---- bilanço (skill: analyst) ---- */
+const big=v=>v==null?"—":(Math.abs(v)>=1e9?(v/1e9).toFixed(2)+" mr":Math.abs(v)>=1e6?(v/1e6).toFixed(1)+" mn":v.toFixed(2));
+const yy=v=>v==null?"—":`<span class="${cls(v)}">${pct(v,1)}</span>`;
+$("btnAn").onclick=async()=>{const s=$("anSym").value.trim().toUpperCase();if(!s)return;$("anMsg").innerHTML='<span class="spin"></span>SEC verisi alınıyor…';
+  try{const r=await api("/api/analyst?sym="+encodeURIComponent(s));$("anCard").style.display="block";$("anTitle").textContent=`${r.symbol} · ${r.name}`;
+    $("anNote").innerHTML=r.earnings_today?'<span style="color:var(--a)">bugün bilanço açıkladı</span>':"çeyreklik, ABD doları";
+    $("anBody").innerHTML=r.rows.map(x=>`<tr><td class="n">${x.end}</td><td class="n">${big(x.revenue)}</td><td class="n">${yy(x.rev_yoy)}</td><td class="n">${x.gross_m!=null?x.gross_m.toFixed(1)+"%":"—"}</td><td class="n">${x.op_m!=null?x.op_m.toFixed(1)+"%":"—"}</td>
+      <td class="n ${cls(x.net||0)}">${big(x.net)}</td><td class="n">${yy(x.net_yoy)}</td><td class="n">${x.net_m!=null?x.net_m.toFixed(1)+"%":"—"}</td><td class="n">${x.eps!=null?x.eps.toFixed(2):"—"}</td><td class="n">${yy(x.eps_yoy)}</td></tr>`).join("")||'<tr><td colspan="10" class="empty">Veri yok</td></tr>';
+    $("anMsg").textContent="Kaynak: SEC EDGAR XBRL";}catch(e){$("anMsg").innerHTML=`<span class="err">${esc(e.message)}</span>`}};
+$("anSym").addEventListener("keydown",e=>{if(e.key==="Enter")$("btnAn").click()});
+/* ---- kongre (skill: pelosi) ---- */
+$("btnCg").onclick=async()=>{$("cgMsg").innerHTML='<span class="spin"></span>Meclis listesi indiriliyor…';
+  try{const r=await api("/api/congress");$("cgMsg").textContent=`${r.rows.length} bildirim`;
+    $("cgBody").innerHTML=r.rows.map(x=>`<tr><td class="n">${esc(x.filed)}</td><td>${esc(x.name)}</td><td class="n">${esc(x.district)}</td><td><a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--ice)">PDF</a></td>
+      <td id="cg-${esc(x.doc_id)}"><button class="btn sm" onclick="cgDetail('${esc(x.doc_id)}','${esc(x.url.split("/").slice(-2,-1)[0])}')">Hisseleri çöz</button></td></tr>`).join("")||'<tr><td colspan="5" class="empty">Bildirim yok</td></tr>';
+  }catch(e){$("cgMsg").innerHTML=`<span class="err">${esc(e.message)}</span>`}};
+async function cgDetail(doc,year){const td=$("cg-"+doc);td.innerHTML='<span class="spin"></span>';
+  try{const r=await api(`/api/congress/detail?doc=${doc}&year=${year}`);td.innerHTML=r.tickers.length?r.tickers.map(t=>`<span class="${r.watched.includes(t)?"watch":""}">${esc(t)}</span>`).join(" · "):'<span class="muted">okunamadı, PDF\'i aç</span>'}
+  catch(e){td.innerHTML=`<span class="err">hata</span>`}}
 
 /* ============ OLAYLAR ============ */
 let prevSig=new Set(),prevPos=new Set(),prevT=-1;
@@ -525,7 +644,8 @@ async function api(path,body){const r=await fetch(path,body!==undefined?{method:
   if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);return r.json()}
 let filled=false;
 async function poll(){try{const s=await api("/api/state");$("offline").style.display="none";
-  Object.assign(V,{running:s.running,marketOpen:s.market_open,cash:s.cash,equity:s.equity,news:s.news,positions:s.positions,trades:s.trades,quotes:s.quotes,radar:s.radar,signals:s.signals,scans:s.scans,error:s.error});
+  Object.assign(V,{running:s.running,marketOpen:s.market_open,cash:s.cash,equity:s.equity,news:s.news,positions:s.positions,trades:s.trades,quotes:s.quotes,radar:s.radar,signals:s.signals,scans:s.scans,error:s.error,risk:s.risk,scanner:s.scanner,scannerAt:s.scannerAt});
+  alerts(s.events||[]);
   S=s.settings;if(!filled){fill();filled=true}events();renderAll()}catch(e){$("offline").style.display="flex"}}
 
 /* ============ GERİYE DÖNÜK TEST ============ */
@@ -534,7 +654,12 @@ $("btnBt").onclick=async()=>{try{await api("/api/backtest",{days:+$("btDays").va
 async function btPoll(){const b=await api("/api/backtest");
   $("btMsg").innerHTML=b.running?`<span class="spin"></span>${esc(b.progress)}`:esc(b.progress||"");
   if(!b.running){clearInterval(btTimer);$("btnBt").disabled=false;if(b.result)showBt(b.result)}}
-function showBt(r){
+let BT=null,btSel=null;
+function showBt(res){BT=res;if(!res.runs){return}btSel=btSel&&res.runs[btSel]?btSel:res.active;
+  $("bRuns").innerHTML=Object.entries(res.runs).map(([k,v])=>`<tr class="${k===btSel?"sel":""}" data-run="${esc(k)}"><td>${esc(k)}${k===res.active?' <span class="stag mom">ayarın</span>':""}</td><td class="n">${v.count}</td><td class="n">%${Math.round(v.rate)}</td><td class="n ${cls(v.total)}">${sMoney(v.total)}</td><td class="n ${cls(v.avg)}">${sMoney(v.avg)}</td><td class="n down">${sMoney(v.maxdd)}</td></tr>`).join("");
+  document.querySelectorAll("#bRuns tr").forEach(tr=>tr.onclick=()=>{btSel=tr.dataset.run;showBt(BT)});
+  showRun(res.runs[btSel]);}
+function showRun(r){
   $("btRes").style.display="block";
   setVal("bTotal",r.total);$("bCount").textContent=r.count;$("bRate").textContent="%"+Math.round(r.rate);setVal("bAvg",r.avg);setVal("bDD",r.maxdd);
   $("bMeta").textContent=`${r.days} gün · ${r.symbols} hisse`;
@@ -542,24 +667,33 @@ function showBt(r){
   $("bDays").innerHTML=r.perDay.map(d=>`<tr><td class="n">${d.day}</td><td class="n">${d.n}</td><td class="n">%${d.n?Math.round(d.win/d.n*100):0}</td><td class="n ${cls(d.pnl)}">${sMoney(d.pnl)}</td></tr>`).join("")||'<tr><td colspan="4" class="empty">İşlem yok</td></tr>';
   $("bTrades").innerHTML=tradeRows(r.trades,false);
   drawLine($("btChart"),[0,...r.curve],"Bu ayarlarla hiç işlem olmadı");
-  $("btMsg").textContent=r.count?`${r.days} günde ${r.count} işlem · toplam ${sMoney(r.total)}`:"Bu ayarlarla hiç işlem olmadı, eşikleri gevşetmeyi dene";
+  $("btMsg").textContent=`${r.days} gün · ${r.symbols} hisse · seçili: ${btSel}`;
 }
 
 /* ============ AYARLAR ============ */
 const F={sMomThr:"momThr",sVolMult:"volMult",sBuyScore:"buyScore",sMaxChase:"maxChase",sCooldown:"cooldownMin",sTp:"tp",sSl:"sl",sHold:"maxHoldMin",
-  sTrailStart:"trailStart",sTrail:"trail",sAmount:"amount",sMaxPos:"maxPos",sSpread:"spread",sStart:"startCash"};
-function fill(){for(const id in F)$(id).value=S[F[id]];$("sNews").checked=!!S.newsBoost;$("sAlways").checked=!!S.always;$("sWatch").value=(S.watchlist||[]).join(" ")}
+  sTrailStart:"trailStart",sTrail:"trail",sAmount:"amount",sMaxPos:"maxPos",sSpread:"spread",sStart:"startCash",
+  sOrMin:"orMinutes",sRMult:"rMult",sTmEdge:"tmMinEdge",sMaxDL:"maxDailyLoss",sMaxTr:"maxTradesPerDay",sMinRR:"minRR",
+  sMaxLoss:"maxLossPerTrade",sMaxOrder:"maxOrderUsd",sBuffer:"cashBuffer"};
+const FS={sStrategy:"strategy",sNoBefore:"noEntriesBefore",sNoAfter:"noEntriesAfter",sFlat:"flatBy",sSizing:"sizing",sSecUA:"secUA"};
+const FB={sNews:"newsBoost",sAlways:"always",sOrbVol:"orbVolCheck",sTm:"tmFilter",sAvoidE:"avoidEarnings"};
+function fill(){for(const id in F)$(id).value=S[F[id]];for(const id in FS)$(id).value=S[FS[id]]||"";for(const id in FB)$(id).checked=!!S[FB[id]];
+  $("sWatch").value=(S.watchlist||[]).join(" ");$("sBlocked").value=(S.blocked||[]).join(" ");$("sMembers").value=(S.congressMembers||[]).join(", ")}
 function read(){const o={};for(const id in F){const v=parseFloat($(id).value);if(!isNaN(v))o[F[id]]=v}
-  o.newsBoost=$("sNews").checked;o.always=$("sAlways").checked;o.watchlist=$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);return o}
+  for(const id in FS)o[FS[id]]=$(id).value.trim();for(const id in FB)o[FB[id]]=$(id).checked;
+  o.watchlist=$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);
+  o.blocked=$("sBlocked").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);
+  o.congressMembers=$("sMembers").value.split(",").map(x=>x.trim()).filter(Boolean);return o}
 const PRESETS={
-  safe:{momThr:.6,volMult:2.5,buyScore:3,maxChase:3,cooldownMin:15,tp:1,sl:.5,maxHoldMin:20,trailStart:.4,trail:.3,always:false},
-  normal:{momThr:.5,volMult:2,buyScore:2.5,maxChase:4,cooldownMin:10,tp:.8,sl:.4,maxHoldMin:15,trailStart:.3,trail:.25,always:false},
-  aggr:{momThr:.2,volMult:1.2,buyScore:1.5,maxChase:4,cooldownMin:3,tp:.4,sl:.3,maxHoldMin:8,trailStart:.2,trail:.15,always:true,maxPos:20}};
+  safe:{strategy:"orb",momThr:.6,volMult:2.5,buyScore:3,maxChase:3,cooldownMin:15,tp:1,sl:.5,maxHoldMin:20,trailStart:.4,trail:.3,always:false,tmFilter:true,tmMinEdge:5,maxDailyLoss:100,maxTradesPerDay:5,sizing:"risk",maxLossPerTrade:30},
+  normal:{strategy:"both",momThr:.5,volMult:2,buyScore:2.5,maxChase:4,cooldownMin:10,tp:.8,sl:.4,maxHoldMin:15,trailStart:.3,trail:.25,always:false,tmFilter:true,tmMinEdge:0,maxDailyLoss:150,maxTradesPerDay:15,sizing:"risk",maxLossPerTrade:50},
+  aggr:{strategy:"both",momThr:.2,volMult:1.2,buyScore:1.5,maxChase:4,cooldownMin:3,tp:.4,sl:.3,maxHoldMin:8,trailStart:.2,trail:.15,always:true,maxPos:20,tmFilter:false,maxDailyLoss:300,maxTradesPerDay:100,sizing:"fixed"}};
 document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{const p=PRESETS[b.dataset.preset];
-  for(const id in F)if(p[F[id]]!==undefined)$(id).value=p[F[id]];$("sAlways").checked=!!p.always;toast(b.textContent+" yüklendi, Kaydet'e bas")});
+  for(const id in F)if(p[F[id]]!==undefined)$(id).value=p[F[id]];for(const id in FS)if(p[FS[id]]!==undefined)$(id).value=p[FS[id]];
+  for(const id in FB)if(p[FB[id]]!==undefined)$(id).checked=!!p[FB[id]];toast(b.textContent+" yüklendi, Kaydet'e bas")});
 $("btnSave").onclick=async()=>{const s=read();if(s.sl>=s.tp)toast("Not: zarar kes, kâr alınandan küçük olmalı");
   try{await api("/api/settings",s);toast("Kaydedildi");filled=false;poll()}catch(e){toast("Kaydedilemedi: "+e.message)}};
-$("btnStart").onclick=async()=>{try{await api("/api/start",{});log("Bot başlatıldı");hit(0,ICE,.8);poll()}catch(e){toast(e.message)}};
+$("btnStart").onclick=async()=>{try{if("Notification"in window&&Notification.permission==="default")Notification.requestPermission();await api("/api/start",{});log("Bot başlatıldı");hit(0,ICE,.8);poll()}catch(e){toast(e.message)}};
 $("btnStop").onclick=async()=>{await api("/api/stop",{sell_all:false});log("Bot durdu, pozisyonlar bırakıldı");poll()};
 $("btnSellAll").onclick=async()=>{await api("/api/stop",{sell_all:true});toast("Durduruldu, hepsi satılıyor");poll()};
 let resetArm=0;
@@ -571,7 +705,7 @@ $("btnCsv").onclick=()=>{const rows=[["Hisse","Alış","Satış","Alış $","Sat
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="hisse-islemler.csv";a.click()};
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));
-  if(b.dataset.v==="pl")renderPL();if(b.dataset.v==="set")fill();if(b.dataset.v==="main")setTimeout(rs,0)});
+  if(b.dataset.v==="pl")renderPL();if(b.dataset.v==="scan")renderScan();if(b.dataset.v==="set")fill();if(b.dataset.v==="main")setTimeout(rs,0)});
 addEventListener("resize",()=>{if($("v-pl").classList.contains("on"))renderPL()});
 setInterval(renderPositions,1000);
 

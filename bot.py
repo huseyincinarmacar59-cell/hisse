@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-HİSSE BOTU - momentum + haber desteği, SAHTE para
+HİSSE BOTU - momentum + açılış kırılımı + 11 trader skill, SAHTE para
 Çalıştır:  baslat.bat   (ya da: python bot.py)
 Ekran Edge'de açılır: http://127.0.0.1:8765
 
@@ -25,6 +25,7 @@ import webbrowser
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import araclar as A
 
 PORT = 8765
 LOOP_SECONDS = 3
@@ -51,6 +52,23 @@ DEFAULTS = {
     "tp": 0.8, "sl": 0.4, "trailStart": 0.3, "trail": 0.25, "maxHoldMin": 15,
     # para
     "amount": 1000, "maxPos": 10, "spread": 0.05, "startCash": 100000,
+    # strateji (skill: entry / exit / time machine)
+    "strategy": "both",      # momentum | orb | both
+    "orMinutes": 15,         # açılış aralığı (dk)
+    "rMult": 2.0,            # ORB hedefi = kaç R
+    "orbVolCheck": True,     # kırılım mumunda hacim kontrolü
+    "tmFilter": True,        # her girişten önce Time Machine
+    "tmMinEdge": 0.0,        # hedef payı, başabaş payını en az kaç puan geçmeli (%)
+    # risk (skill: risk)
+    "maxDailyLoss": 150, "maxTradesPerDay": 30, "minRR": 1.0,
+    "noEntriesBefore": "09:45", "noEntriesAfter": "15:30", "flatBy": "15:55", "blocked": [],
+    # bütçe (skill: budget)
+    "sizing": "fixed",       # fixed | risk
+    "maxLossPerTrade": 50, "maxOrderUsd": 4000, "cashBuffer": 10,
+    # haber / bilanço / kongre
+    "secUA": "",             # SEC kimliği: "Ad Soyad eposta@ornek.com"
+    "avoidEarnings": True,   # bugün bilanço (8-K madde 2.02) açıklayan hisseye girme
+    "congressMembers": [],
     "watchlist": ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "META", "GOOGL", "AMD", "NFLX", "PLTR",
                   "AVGO", "INTC", "COIN", "UBER", "DIS", "BA", "JPM", "NKE", "SHOP", "SMCI",
                   "MU", "ARM", "TSM", "QCOM", "ORCL", "CRM", "ADBE", "PYPL", "SQ", "HOOD",
@@ -58,7 +76,11 @@ DEFAULTS = {
                   "WMT", "COST", "TGT", "SBUX", "MCD", "PFE", "LLY", "NVO", "XOM", "BAC"],
 }
 NUM_KEYS = ["momThr", "volMult", "buyScore", "maxChase", "cooldownMin", "tp", "sl", "trailStart", "trail",
-            "maxHoldMin", "amount", "maxPos", "spread", "startCash"]
+            "maxHoldMin", "amount", "maxPos", "spread", "startCash", "orMinutes", "rMult", "tmMinEdge",
+            "maxDailyLoss", "maxTradesPerDay", "minRR", "maxLossPerTrade", "maxOrderUsd", "cashBuffer"]
+STR_KEYS = ["strategy", "noEntriesBefore", "noEntriesAfter", "flatBy", "sizing", "secUA"]
+BOOL_KEYS = ["newsBoost", "always", "orbVolCheck", "tmFilter", "avoidEarnings"]
+LIST_KEYS = ["watchlist", "blocked", "congressMembers"]
 
 NAMES = {
     "AAPL": ["apple", "iphone"], "NVDA": ["nvidia"], "TSLA": ["tesla", "musk"], "MSFT": ["microsoft"],
@@ -130,49 +152,61 @@ cfg = {**DEFAULTS, **load_json(CONFIG_FILE, {})}
 wallet = load_json(WALLET_FILE, None) or {"cash": float(cfg["startCash"]), "positions": {}, "trades": []}
 lock = threading.Lock()
 state = {"running": False, "market_open": None, "news": [], "quotes": {}, "radar": {}, "error": None,
-         "scans": 0, "backoff_until": 0}
-seen, primed = set(), set()
+         "scans": 0, "backoff_until": 0, "scanner": {}, "scanner_at": 0, "risk_note": "", "events": []}
+seen = set()
 cooldown = {}                  # sym -> bu zamana kadar alma
-cursor = {"radar": 0, "news": 0}
+orb_done = {}                  # sym -> gün (ORB günde bir kez)
+earnings_day = {}              # sym -> gün (8-K 2.02)
+tm_cache = {}                  # sym -> (gün, pool)
+cache = {"cik": None, "congress": (0, None), "analyst": {}}
+cursor = {"radar": 0, "news": 0, "sec": 0, "scan": 0}
 POOL = ThreadPoolExecutor(max_workers=WORKERS)
 
 
-# ================= Yahoo =================
-def http_get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+def event(kind, text):
+    """Ekrandaki bildirimler için (alım, satım, limit, açılış zili)."""
+    with lock:
+        state["events"].append({"id": now_ms() + len(state["events"]), "kind": kind, "text": text, "time": now_ms()})
+        state["events"] = state["events"][-50:]
+
+
+# ================= Yahoo / SEC / Meclis =================
+def http_get(url, ua=None, timeout=12):
+    req = urllib.request.Request(url, headers={"User-Agent": ua or UA, "Accept": "*/*"})
     try:
-        with urllib.request.urlopen(req, timeout=12) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
     except urllib.error.HTTPError as e:
-        if e.code == 429:
+        if e.code == 429 and "yahoo" in url:
             state["backoff_until"] = time.time() + 30
             raise RuntimeError("Yahoo çok fazla istek dedi, 30 sn yavaşlıyorum")
         raise
 
 
-def fetch_chart(sym, rng="1d"):
-    """Dakikalık mumlar + canlı fiyat."""
+def fetch_chart(sym, rng="1d", interval="1m"):
     last = None
     for host in ("query1", "query2"):
         try:
             raw = http_get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}"
-                           f"?interval=1m&range={rng}")
+                           f"?interval={interval}&range={rng}")
             res = json.loads(raw)["chart"]["result"][0]
             meta = res["meta"]
             q = (res.get("indicators") or {}).get("quote") or [{}]
             q = q[0] if q else {}
-            data = {"ts": res.get("timestamp") or [], "c": q.get("close") or [], "h": q.get("high") or [],
-                    "l": q.get("low") or [], "v": q.get("volume") or []}
+            data = {"ts": res.get("timestamp") or [], "o": q.get("open") or [], "c": q.get("close") or [],
+                    "h": q.get("high") or [], "l": q.get("low") or [], "v": q.get("volume") or []}
             price = float(meta["regularMarketPrice"])
             prev = float(meta.get("chartPreviousClose") or meta.get("previousClose") or price)
             reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
             t = time.time()
             is_open = bool(reg) and reg.get("start", 0) <= t <= reg.get("end", 0)
             data.update(price=price, prev=prev, open=is_open)
-            if rng == "1d":
+            if rng == "1d" and interval == "1m":
                 with lock:
                     state["quotes"][sym] = {"price": price, "change": (price - prev) / prev * 100 if prev else 0,
                                             "time": now_ms(), "open": is_open}
+                    if state["market_open"] is False and is_open:
+                        event("bell", "Borsa açıldı 🔔")
                     state["market_open"] = is_open
             return data
         except RuntimeError:
@@ -199,7 +233,8 @@ def fetch_news(sym):
             t = now_ms()
         summary = (it.findtext("description") or "").strip()
         items.append({"id": guid, "time": t, "symbols": [pick_symbol(sym, title + " " + summary)], "headline": title,
-                      "link": (it.findtext("link") or "").strip(), "score": score_headline(title, summary)})
+                      "link": (it.findtext("link") or "").strip(), "score": score_headline(title, summary),
+                      "tags": A.news_tags(title + " " + summary), "source": "Yahoo"})
     return items
 
 
@@ -213,10 +248,29 @@ def pick_symbol(feed_sym, text):
     return feed_sym
 
 
-# ================= Sinyal (canlı ve test aynı fonksiyonu kullanır) =================
-class Series:
-    """Dakikalık veriyi temizler, VWAP için ön toplamları hazırlar, günleri ayırır."""
+def sec_ua():
+    ua = (cfg.get("secUA") or "").strip()
+    return ua if "@" in ua else None
 
+
+def cik_map():
+    if cache["cik"] is None:
+        raw = http_get("https://www.sec.gov/files/company_tickers.json", ua=sec_ua(), timeout=20)
+        cache["cik"] = {v["ticker"].upper(): int(v["cik_str"]) for v in json.loads(raw).values()}
+    return cache["cik"]
+
+
+def fetch_sec_8k(sym):
+    cik = cik_map().get(sym.upper())
+    if not cik:
+        return []
+    raw = http_get(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik:010d}&type=8-K"
+                   f"&dateb=&owner=include&count=10&output=atom", ua=sec_ua(), timeout=15)
+    return A.parse_sec_atom(raw, sym)
+
+
+# ================= Momentum sinyali (canlı ve test aynı) =================
+class Series:
     def __init__(self, d):
         ts, c, h, l, v = [], [], [], [], []
         for i in range(len(d["ts"])):
@@ -228,10 +282,11 @@ class Series:
             l.append(d["l"][i] if i < len(d["l"]) and d["l"][i] is not None else ci)
             v.append(d["v"][i] if i < len(d["v"]) and d["v"][i] else 0)
         self.ts, self.c, self.h, self.l, self.v = ts, c, h, l, v
-        self.day = []          # her mumun gün başlangıç indeksi
+        self.et = [A.et_of_ts(t) for t in ts]
+        self.day = []
         start = 0
         for i in range(len(ts)):
-            if i and ts[i] - ts[i - 1] > 4 * 3600:
+            if i and self.et[i].date() != self.et[i - 1].date():
                 start = i
             self.day.append(start)
         self.cpv, self.cv = [0.0], [0.0]
@@ -244,11 +299,10 @@ class Series:
             return None
         ds = self.day[i]
         if i - ds < 33:
-            return None                   # günün ilk 33 dakikası: karşılaştıracak veri yok
+            return None
         p = price if price is not None else self.c[i]
         c5, c1 = self.c[i - 5], self.c[i - 1]
-        recent = self.v[i - 2:i + 1]
-        base = self.v[i - 32:i - 2]
+        recent, base = self.v[i - 2:i + 1], self.v[i - 32:i - 2]
         b = sum(base) / len(base) if base else 0
         r = sum(recent) / len(recent) if recent else 0
         vs = self.cv[i + 1] - self.cv[ds]
@@ -258,7 +312,6 @@ class Series:
 
 
 def is_candidate(m, news_score=0, conf=None):
-    """Sürekli mod için gevşek şart: yükseliyor, son dakika da yukarı, haber kötü değil, aşırı fırlamamış."""
     conf = conf or cfg
     if not m:
         return False
@@ -268,7 +321,6 @@ def is_candidate(m, news_score=0, conf=None):
 
 
 def evaluate(m, news_score=0, conf=None):
-    """İvme puanı (1-5) + haber bonusu. Döner: (al_mı, toplam_puan, ivme_puanı, açıklama)."""
     conf = conf or cfg
     if not m:
         return False, 0.0, 0.0, "veri az"
@@ -297,24 +349,30 @@ def evaluate(m, news_score=0, conf=None):
     return True, total, mom, "SİNYAL"
 
 
-def exit_reason(pos, price_hi, price_lo, price_close, held_min, conf=None):
-    """Kâr al / zarar kes / ivme bitti / süre. Fiyatlar: o anki en yüksek, en düşük, son."""
+def exit_reason(pos, hi, lo, close, held_min, now_min, conf=None):
+    """Döner: (sebep, satış fiyatı) ya da (None, None). Aynı mumda stop ve hedef varsa stop (temkinli)."""
     conf = conf or cfg
     sp = float(conf["spread"]) / 100
     e = pos["entry"]
-    hi_pl = (price_hi * (1 - sp) - e) / e * 100
-    lo_pl = (price_lo * (1 - sp) - e) / e * 100
-    cl_pl = (price_close * (1 - sp) - e) / e * 100
-    pos["peak"] = max(pos.get("peak", 0.0), hi_pl)
-    if lo_pl <= -float(conf["sl"]):                        # önce zarar kes (temkinli)
-        return "ZARAR KES", e * (1 - float(conf["sl"]) / 100) / (1 - sp)
-    if hi_pl >= float(conf["tp"]):
-        return "KÂR AL", e * (1 + float(conf["tp"]) / 100) / (1 - sp)
-    if pos["peak"] >= float(conf["trailStart"]) and cl_pl <= pos["peak"] - float(conf["trail"]):
-        return "İVME BİTTİ", price_close
-    if held_min >= float(conf["maxHoldMin"]):
-        return "SÜRE DOLDU", price_close
+    stop, target = pos.get("stop"), pos.get("target")
+    pos["peak"] = max(pos.get("peak", 0.0), (hi * (1 - sp) - e) / e * 100)
+    if stop and lo <= stop:
+        return "ZARAR KES", (close if hi < stop else stop)     # mum tamamen stopun altındaysa boşluk: kapanıştan
+    if target and hi >= target:
+        return ("HEDEF (2R)" if pos.get("strategy") == "ORB" else "KÂR AL"), target
+    if A.flat_time(conf, A.et_now() if now_min is None else _fake_et(now_min)):
+        return "GÜN SONU", close
+    if pos.get("strategy") != "ORB":
+        cl_pl = (close * (1 - sp) - e) / e * 100
+        if pos["peak"] >= float(conf["trailStart"]) and cl_pl <= pos["peak"] - float(conf["trail"]):
+            return "İVME BİTTİ", close
+        if held_min >= float(conf["maxHoldMin"]):
+            return "SÜRE DOLDU", close
     return None, None
+
+
+def _fake_et(m):
+    return datetime.datetime(2000, 1, 3, m // 60, m % 60)
 
 
 def news_score_for(sym, at_ms=None):
@@ -326,26 +384,77 @@ def news_score_for(sym, at_ms=None):
     return worst if worst <= -2 else best
 
 
-# ================= Sahte cüzdan =================
+# ================= Time Machine (skill) =================
+def tm_for(sym, entry, stop, target):
+    today = A.et_now().date()
+    c = tm_cache.get(sym)
+    if not c or c[0] != today:
+        try:
+            pool = A.build_pool(A.sessions_5m_from(fetch_chart(sym, "60d", "5m")))
+        except Exception as e:
+            print(f"  ! TM {sym}: {e}")
+            pool = None
+        tm_cache[sym] = (today, pool)
+    pool = tm_cache[sym][1]
+    if not pool:
+        return None
+    now_m = A.minutes(A.et_now())
+    k = max(1, min(A.SESSION_BARS - 2, (now_m - A.OPEN_MIN) // 5))
+    last = max(k + 1, min(A.SESSION_BARS - 1, (A.hhmm_to_min(cfg["flatBy"], 955) - A.OPEN_MIN) // 5 - 1))
+    return A.simulate(pool, entry, stop, target, k, last)
+
+
+# ================= Sahte cüzdan (skill: broker) =================
 def save_wallet():
     save_json(WALLET_FILE, wallet)
 
 
-def buy(sym, price, why, score):
+def today_trades():
+    d = A.et_now().date()
+    return [t for t in wallet["trades"] if A.et_of_ts(t["sellTime"] / 1000).date() == d]
+
+
+def try_enter(sym, price, why, score, strategy, stop, target):
+    """Risk -> bilanço -> bütçe -> Time Machine kapıları. Geçerse sahte alım."""
     if sym in wallet["positions"] or len(wallet["positions"]) >= int(cfg["maxPos"]):
-        return
+        return False
     if cooldown.get(sym, 0) > time.time():
-        return
-    amount = float(cfg["amount"])
-    if wallet["cash"] < amount:
-        return
+        return False
+    now_et = A.et_now()
+    block = A.risk_check(cfg, today_trades(), len(wallet["positions"]), now_et, sym, price, stop, target)
+    if block:
+        state["risk_note"] = f"{sym}: {block}"
+        return False
+    if cfg.get("avoidEarnings") and earnings_day.get(sym) == now_et.date():
+        state["risk_note"] = f"{sym}: bugün bilanço günü"
+        return False
+    qty, amount, size_why = A.size_position(cfg, wallet["cash"], price, stop)
+    if qty <= 0:
+        state["risk_note"] = f"{sym}: bütçe ({size_why})"
+        return False
+    tm = None
+    if cfg.get("tmFilter"):
+        tm = tm_for(sym, price, stop, target)
+        if tm and (tm["lean"] is None or tm["lean"] * 100 < float(cfg["tmMinEdge"])):
+            state["risk_note"] = f"{sym}: Time Machine reddetti ({A.tm_verdict(tm)})"
+            cooldown[sym] = time.time() + 300
+            return False
     fill = price * (1 + float(cfg["spread"]) / 100)
+    qty = amount / fill if cfg.get("sizing") != "risk" else qty
     with lock:
-        wallet["cash"] -= amount
-        wallet["positions"][sym] = {"qty": amount / fill, "entry": fill, "opened": now_ms(), "peak": 0.0,
-                                    "news": why, "score": score}
+        wallet["cash"] -= qty * fill
+        wallet["positions"][sym] = {"qty": qty, "entry": fill, "opened": now_ms(), "peak": 0.0, "news": why,
+                                    "score": score, "strategy": strategy, "stop": round(stop, 2),
+                                    "target": round(target, 2),
+                                    "tm": {"p_target": tm["p_target"], "p_stop": tm["p_stop"],
+                                           "verdict": A.tm_verdict(tm)} if tm else None}
         save_wallet()
-    print(f"  ALIM  {sym}  ${amount:.0f} @ {fill:.2f}  puan {score}  {why}")
+    msg = f"ALIM {sym} [{strategy}] ${qty * fill:.0f} @ {fill:.2f} stop {stop:.2f} hedef {target:.2f}"
+    if tm:
+        msg += f" · TM hedef %{tm['p_target'] * 100:.0f} / stop %{tm['p_stop'] * 100:.0f}"
+    print("  " + msg)
+    event("buy", msg)
+    return True
 
 
 def sell(sym, reason, price):
@@ -360,14 +469,20 @@ def sell(sym, reason, price):
         wallet["trades"].append({"symbol": sym, "buyTime": p["opened"], "sellTime": now_ms(), "entry": p["entry"],
                                  "exit": exit_, "qty": p["qty"], "pnl": pnl,
                                  "pnlPct": (exit_ - p["entry"]) / p["entry"] * 100, "reason": reason,
-                                 "news": p["news"]})
+                                 "news": p["news"], "strategy": p.get("strategy", "MOM")})
         save_wallet()
     cooldown[sym] = time.time() + float(cfg["cooldownMin"]) * 60
-    print(f"  SATIŞ {sym}  {reason}  ${pnl:.2f}")
+    msg = f"SATIŞ {sym} {reason} ${pnl:+.2f}"
+    print("  " + msg)
+    event("sell", msg)
+    lost = -sum(t["pnl"] for t in today_trades())
+    if float(cfg["maxDailyLoss"]) > 0 and lost >= float(cfg["maxDailyLoss"]):
+        event("limit", f"Günlük zarar limiti doldu (−${lost:.0f}), bugün yeni giriş yok")
 
 
 def manage_positions():
     syms = list(wallet["positions"])
+    now_et = A.et_now()
     for sym, f in [(s, POOL.submit(fetch_chart, s)) for s in syms]:
         try:
             d = f.result()
@@ -375,14 +490,34 @@ def manage_positions():
             print("  ! " + str(e))
             continue
         p = wallet["positions"].get(sym)
-        if not p:
-            continue
-        if not (state["running"] and state["market_open"]):
+        if not p or not (state["running"] and state["market_open"]):
             continue
         px = d["price"]
-        reason, at = exit_reason(p, px, px, px, (now_ms() - p["opened"]) / 60000)
+        if not p.get("stop"):     # eski sürüm pozisyonu
+            p["stop"] = p["entry"] * (1 - float(cfg["sl"]) / 100)
+            p["target"] = p["entry"] * (1 + float(cfg["tp"]) / 100)
+        reason, at = exit_reason(p, px, px, px, (now_ms() - p["opened"]) / 60000, A.minutes(now_et))
         if reason:
-            sell(sym, reason, px if reason in ("İVME BİTTİ", "SÜRE DOLDU") else px)
+            sell(sym, reason, px)
+
+
+# ================= Tarayıcı (skill: scanner) =================
+def run_scanner():
+    wl = [s.upper() for s in cfg["watchlist"]]
+    res = {}
+    for sym, f in [(s, POOL.submit(fetch_chart, s, "3mo", "1d")) for s in wl]:
+        try:
+            d = f.result()
+        except Exception:
+            continue
+        closes = A.daily_closes(d)
+        tags, nums = A.find_setups(closes)
+        res[sym] = {"symbol": sym, "price": d["price"], "change": (d["price"] / d["prev"] - 1) * 100 if d["prev"] else 0,
+                    "setups": [A.SETUP_TR[t] for t in tags], "rsi": nums.get("rsi"), "high20": nums.get("high20"),
+                    "ma20": nums.get("ma20")}
+    with lock:
+        state["scanner"] = res
+        state["scanner_at"] = now_ms()
 
 
 # ================= Ana döngü =================
@@ -390,8 +525,16 @@ def step():
     if time.time() < state["backoff_until"]:
         return
     wl = [s.upper() for s in cfg["watchlist"]] or DEFAULTS["watchlist"]
+    now_et = A.et_now()
+    now_m = A.minutes(now_et)
+    strat = cfg.get("strategy", "both")
 
-    # 1) radar: dakikalık veri
+    # tarayıcı: açılışta ve 30 dakikada bir
+    if now_ms() - state["scanner_at"] > 30 * 60000:
+        state["scanner_at"] = now_ms()
+        threading.Thread(target=run_scanner, daemon=True).start()
+
+    # 1) radar
     rs = []
     for _ in range(min(RADAR_PER_LOOP, len(wl))):
         rs.append(wl[cursor["radar"] % len(wl)])
@@ -403,60 +546,89 @@ def step():
         except Exception as e:
             print("  ! " + str(e))
 
-    # 2) haberler
+    # 2) haberler (Yahoo) + SEC 8-K
     if cfg.get("newsBoost", True):
         ns = []
         for _ in range(min(NEWS_PER_LOOP, len(wl))):
             ns.append(wl[cursor["news"] % len(wl)])
             cursor["news"] += 1
+        jobs = [(s, POOL.submit(fetch_news, s)) for s in ns]
+        if sec_ua():
+            s8 = wl[cursor["sec"] % len(wl)]
+            cursor["sec"] += 1
+            jobs.append((s8, POOL.submit(fetch_sec_8k, s8)))
         fresh = []
-        for sym, f in [(s, POOL.submit(fetch_news, s)) for s in ns]:
+        for sym, f in jobs:
             try:
                 items = f.result()
             except Exception:
                 continue
+            for i in items:
+                if i.get("earnings") and now_ms() - i["time"] < 24 * 3600 * 1000:
+                    earnings_day[i["symbols"][0]] = now_et.date()
             new = [i for i in items if i["id"] not in seen]
             for i in new:
                 seen.add(i["id"])
-            primed.add(sym)
             fresh += new
         if fresh:
             with lock:
                 state["news"] = sorted(fresh + state["news"], key=lambda i: i["time"], reverse=True)[:150]
 
-    # 3) sinyal + alım
+    trading = state["running"] and state["market_open"]
+
+    # 3) sinyaller
     for sym, d in charts.items():
         s = Series(d)
-        last_done = len(s.c) - 2          # son mum yarım, bir öncekine kadar tamamlanmış
+        last_done = len(s.c) - 2
         m = s.metrics(last_done, d["price"])
         ns_ = news_score_for(sym)
         ok, total, mom, why = evaluate(m, ns_)
         cand = is_candidate(m, ns_)
-        if not ok and cand and cfg.get("always"):
+        if strat == "orb":
+            ok = False
+        if not ok and cand and cfg.get("always") and strat != "orb":
             why = "ADAY"
-        state["radar"][sym] = {"symbol": sym, "price": d["price"], "cand": cand,
+        # ORB (skill: entry + exit)
+        bars = [b for b in A.bars_from_chart(d) if b["et"].date() == now_et.date()
+                and A.OPEN_MIN <= A.minutes(b["et"]) < A.CLOSE_MIN]
+        orb = A.orb_signal(bars, int(cfg["orMinutes"]), cfg.get("orbVolCheck", True), complete_upto=now_m) if bars else {"state": "aralık", "or": None}
+        orb_info = {"state": orb["state"]}
+        if orb.get("or"):
+            orb_info.update(high=orb["or"]["high"], low=orb["or"]["low"])
+        if orb["state"] == "kırıldı":
+            fresh_bar = orb["index"] == orb["count"] - 1 and d["price"] <= orb["bar"]["c"] * 1.005
+            orb_info["fresh"] = fresh_bar
+            if strat in ("orb", "both") and fresh_bar and orb_done.get(sym) != now_et.date():
+                plan, err = A.exit_plan(d["price"], orb["or"]["high"], orb["or"]["low"], float(cfg["rMult"]))
+                orb_done[sym] = now_et.date()
+                if plan and trading:
+                    txt = f"Açılış kırılımı · aralık {orb['or']['low']:.2f}–{orb['or']['high']:.2f}"
+                    try_enter(sym, d["price"], txt, total, "ORB", plan["stop"], plan["target"])
+                elif err:
+                    orb_info["err"] = err
+        state["radar"][sym] = {"symbol": sym, "price": d["price"], "cand": cand, "orb": orb_info,
                                "ret1": m["ret1"] if m else 0, "ret5": m["ret5"] if m else 0,
                                "vr": m["vr"] if m else 0, "above": m["above"] if m else False,
                                "news": ns_, "score": total, "mom": mom, "why": why, "signal": ok, "time": now_ms()}
-        if ok and state["running"] and state["market_open"]:
+        if ok and trading:
             txt = f"İvme %{m['ret5']:.2f}/5dk · hacim {m['vr']:.1f}x" + (f" · haber +{ns_}" if ns_ > 0 else "")
-            buy(sym, d["price"], txt, total)
+            p = d["price"]
+            try_enter(sym, p, txt, total, "MOM", p * (1 - float(cfg["sl"]) / 100), p * (1 + float(cfg["tp"]) / 100))
     state["scans"] += 1
 
-    # 3b) SÜREKLİ MOD: boş yer varsa en iyi adayları al (turda en fazla 2)
-    if cfg.get("always") and state["running"] and state["market_open"]:
+    # 3b) sürekli mod (sadece momentum)
+    if cfg.get("always") and trading and strat != "orb":
         fresh_cut = now_ms() - 45000
         cands = [r for r in state["radar"].values()
                  if r.get("cand") and r["time"] >= fresh_cut and r["symbol"] not in wallet["positions"]
                  and cooldown.get(r["symbol"], 0) <= time.time()]
         cands.sort(key=lambda r: (r["score"], r["ret5"]), reverse=True)
         for r in cands[:2]:
-            if len(wallet["positions"]) >= int(cfg["maxPos"]):
-                break
-            txt = f"Sürekli mod · %{r['ret5']:.2f}/5dk · hacim {r['vr']:.1f}x" + (f" · haber +{r['news']}" if r["news"] > 0 else "")
-            buy(r["symbol"], r["price"], txt, r["score"])
+            p = r["price"]
+            txt = f"Sürekli mod · %{r['ret5']:.2f}/5dk · hacim {r['vr']:.1f}x"
+            try_enter(r["symbol"], p, txt, r["score"], "MOM", p * (1 - float(cfg["sl"]) / 100), p * (1 + float(cfg["tp"]) / 100))
 
-    # 4) pozisyonlar
+    # 4) pozisyonlar + gün sonu (skill: risk, flat by close)
     if wallet["positions"]:
         manage_positions()
 
@@ -481,12 +653,142 @@ def loop():
 bt_state = {"running": False, "progress": "", "result": None}
 
 
+def _summary(trades, n_days, n_syms):
+    eq, peak, dd, curve = 0.0, 0.0, 0.0, []
+    for tr in sorted(trades, key=lambda x: x["sellTime"]):
+        eq += tr["pnl"]; peak = max(peak, eq); dd = min(dd, eq - peak); curve.append(round(eq, 2))
+    per_day = {}
+    for tr in trades:
+        k = A.et_of_ts(tr["sellTime"] / 1000).strftime("%d.%m")
+        dct = per_day.setdefault(k, {"day": k, "pnl": 0.0, "n": 0, "win": 0})
+        dct["pnl"] += tr["pnl"]; dct["n"] += 1; dct["win"] += tr["pnl"] > 0
+    wins = sum(1 for x in trades if x["pnl"] > 0)
+    tot = sum(x["pnl"] for x in trades)
+    return {"days": n_days, "symbols": n_syms, "trades": sorted(trades, key=lambda x: x["sellTime"])[-400:],
+            "count": len(trades), "total": tot, "wins": wins, "rate": wins / len(trades) * 100 if trades else 0,
+            "avg": tot / len(trades) if trades else 0, "maxdd": dd, "curve": curve,
+            "perDay": sorted(per_day.values(), key=lambda d: d["day"]),
+            "reasons": {r: sum(1 for x in trades if x["reason"] == r) for r in {x["reason"] for x in trades}}}
+
+
+def bt_momentum(series, use, conf):
+    sp = float(conf["spread"]) / 100
+    c2 = dict(conf, newsBoost=False)
+    events = sorted((t, sym, i) for sym, s in series.items() for i, t in enumerate(s.ts) if s.et[i].date() in use)
+    cash, pos, trades, cd = float(conf["startCash"]), {}, [], {}
+    for t, sym, i in events:
+        s = series[sym]
+        m_et = A.minutes(s.et[i])
+        if not (A.OPEN_MIN <= m_et < A.CLOSE_MIN):
+            continue
+        last_of_day = (i + 1 >= len(s.ts)) or (s.et[i + 1].date() != s.et[i].date())
+        if sym in pos:
+            p = pos[sym]
+            reason, at = exit_reason(p, s.h[i], s.l[i], s.c[i], (t - p["t"]) / 60, m_et, c2)
+            if not reason and last_of_day:
+                reason, at = "GÜN SONU", s.c[i]
+            if reason:
+                ex = at * (1 - sp)
+                pnl = (ex - p["entry"]) * p["qty"]
+                cash += ex * p["qty"]
+                trades.append({"symbol": sym, "buyTime": p["t"] * 1000, "sellTime": t * 1000, "entry": p["entry"],
+                               "exit": ex, "qty": p["qty"], "pnl": pnl, "pnlPct": (ex - p["entry"]) / p["entry"] * 100,
+                               "reason": reason, "news": p["why"], "strategy": "MOM"})
+                del pos[sym]
+                cd[sym] = t + float(conf["cooldownMin"]) * 60
+            continue
+        if last_of_day or len(pos) >= int(conf["maxPos"]) or cd.get(sym, 0) > t:
+            continue
+        m = s.metrics(i)
+        ok, total, mom, why = evaluate(m, 0, c2)
+        if not ok and c2.get("always") and is_candidate(m, 0, c2):
+            ok = True
+        if not ok:
+            continue
+        day_tr = [x for x in trades if A.et_of_ts(x["sellTime"] / 1000).date() == s.et[i].date()]
+        if A.risk_check(conf, day_tr, len([1 for q in pos.values() if A.et_of_ts(q["t"]).date() == s.et[i].date()]),
+                        s.et[i], sym):
+            continue
+        price = s.c[i]
+        stop, target = price * (1 - float(conf["sl"]) / 100), price * (1 + float(conf["tp"]) / 100)
+        qty, amount, _ = A.size_position(conf, cash, price, stop)
+        if qty <= 0:
+            continue
+        fill = price * (1 + sp)
+        qty = amount / fill if conf.get("sizing") != "risk" else qty
+        cash -= qty * fill
+        pos[sym] = {"entry": fill, "qty": qty, "t": t, "peak": 0.0, "stop": stop, "target": target, "strategy": "MOM",
+                    "why": f"İvme %{m['ret5']:.2f}/5dk · hacim {m['vr']:.1f}x"}
+    return trades
+
+
+def bt_orb(series, use, conf):
+    sp = float(conf["spread"]) / 100
+    orm = int(conf["orMinutes"])
+    flat = A.hhmm_to_min(conf.get("flatBy"), 955)
+    cands = []
+    for sym, s in series.items():
+        bars_all = [{"t": s.ts[i], "et": s.et[i], "o": s.c[i - 1] if i else s.c[i], "h": s.h[i], "l": s.l[i],
+                     "c": s.c[i], "v": s.v[i]} for i in range(len(s.ts))]
+        for day, bars in A.sessions_of(bars_all):
+            if day not in use:
+                continue
+            sig = A.orb_signal(bars, orm, conf.get("orbVolCheck", True), complete_upto=A.CLOSE_MIN)
+            if sig["state"] != "kırıldı":
+                continue
+            entry_min = sig["bar"]["start"] + 5
+            entry = sig["bar"]["c"]
+            plan, err = A.exit_plan(entry, sig["or"]["high"], sig["or"]["low"], float(conf["rMult"]))
+            if not plan:
+                continue
+            # çıkış: giriş mumundan sonraki 1 dk mumlar
+            rest = [b for b in bars if A.minutes(b["et"]) >= entry_min]
+            reason, at, t_out = None, None, None
+            for b in rest:
+                mm = A.minutes(b["et"])
+                if b["l"] <= plan["stop"]:
+                    reason, at, t_out = "ZARAR KES", plan["stop"], b["t"]; break
+                if b["h"] >= plan["target"]:
+                    reason, at, t_out = "HEDEF (2R)", plan["target"], b["t"]; break
+                if mm >= flat:
+                    reason, at, t_out = "GÜN SONU", b["c"], b["t"]; break
+            if not reason and rest:
+                reason, at, t_out = "GÜN SONU", rest[-1]["c"], rest[-1]["t"]
+            if not reason:
+                continue
+            t_in = sig["bar"]["t"] + (5 - 1) * 60
+            cands.append({"sym": sym, "t_in": t_in, "et_in": A.et_of_ts(t_in), "plan": plan, "reason": reason,
+                          "at": at, "t_out": t_out, "why": f"Açılış kırılımı · aralık {sig['or']['low']:.2f}–{sig['or']['high']:.2f}"})
+    cands.sort(key=lambda c: c["t_in"])
+    cash, trades, open_ = float(conf["startCash"]), [], []
+    for c in cands:
+        open_ = [o for o in open_ if o["t_out"] > c["t_in"]]
+        closed_today = [x for x in trades if A.et_of_ts(x["sellTime"] / 1000).date() == c["et_in"].date()
+                        and x["sellTime"] <= c["t_in"] * 1000]
+        if len(open_) >= int(conf["maxPos"]):
+            continue
+        if A.risk_check(conf, closed_today, len(open_), c["et_in"], c["sym"], c["plan"]["entry"], c["plan"]["stop"], c["plan"]["target"]):
+            continue
+        qty, amount, _ = A.size_position(conf, cash, c["plan"]["entry"], c["plan"]["stop"])
+        if qty <= 0:
+            continue
+        fill = c["plan"]["entry"] * (1 + sp)
+        qty = amount / fill if conf.get("sizing") != "risk" else qty
+        ex = c["at"] * (1 - sp)
+        pnl = (ex - fill) * qty
+        trades.append({"symbol": c["sym"], "buyTime": c["t_in"] * 1000, "sellTime": c["t_out"] * 1000, "entry": fill,
+                       "exit": ex, "qty": qty, "pnl": pnl, "pnlPct": (ex - fill) / fill * 100, "reason": c["reason"],
+                       "news": c["why"], "strategy": "ORB"})
+        open_.append({"t_out": c["t_out"]})
+    return trades
+
+
 def backtest(days, conf):
     bt_state.update(running=True, progress="Veri indiriliyor…", result=None)
     try:
         wl = [s.upper() for s in conf["watchlist"]]
         series = {}
-        futures = [(s, POOL.submit(fetch_chart, s, "5d")) for s in wl]
+        futures = [(s, POOL.submit(fetch_chart, s, "5d", "1m")) for s in wl]
         for n, (sym, f) in enumerate(futures):
             try:
                 series[sym] = Series(f.result())
@@ -495,78 +797,67 @@ def backtest(days, conf):
             bt_state["progress"] = f"Veri indiriliyor… {n + 1}/{len(wl)}"
         if not series:
             raise RuntimeError("Hiç veri alınamadı")
-        # son N günü seç
-        all_days = sorted({s.ts[s.day[i]] for s in series.values() for i in range(len(s.ts))})
-        day_keys = sorted({datetime.datetime.fromtimestamp(t - 5 * 3600, datetime.timezone.utc).date() for t in all_days})
+        day_keys = sorted({e.date() for s in series.values() for e in s.et})
         use = set(day_keys[-days:])
-        # zaman çizelgesi: (ts, sym, index)
-        events = []
-        for sym, s in series.items():
-            for i, t in enumerate(s.ts):
-                if datetime.datetime.fromtimestamp(t - 5 * 3600, datetime.timezone.utc).date() in use:
-                    events.append((t, sym, i))
-        events.sort()
-        bt_state["progress"] = "Simülasyon çalışıyor…"
-        cash = float(conf["startCash"])
-        pos, trades, cd = {}, [], {}
-        amount, sp = float(conf["amount"]), float(conf["spread"]) / 100
-        conf2 = dict(conf, newsBoost=False)          # geçmiş haber yok: sadece fiyat
-        for t, sym, i in events:
-            s = series[sym]
-            last_of_day = (i + 1 >= len(s.ts)) or (s.day[i + 1] != s.day[i])
-            if sym in pos:
-                p = pos[sym]
-                held = (t - p["t"]) / 60
-                reason, at = exit_reason(p, s.h[i], s.l[i], s.c[i], held, conf2)
-                if not reason and last_of_day:
-                    reason, at = "GÜN SONU", s.c[i]
-                if reason:
-                    ex = at * (1 - sp)
-                    pnl = (ex - p["entry"]) * p["qty"]
-                    cash += ex * p["qty"]
-                    trades.append({"symbol": sym, "buyTime": p["t"] * 1000, "sellTime": t * 1000, "entry": p["entry"],
-                                   "exit": ex, "qty": p["qty"], "pnl": pnl, "pnlPct": (ex - p["entry"]) / p["entry"] * 100,
-                                   "reason": reason, "news": p["why"]})
-                    del pos[sym]
-                    cd[sym] = t + float(conf["cooldownMin"]) * 60
-                continue
-            if last_of_day or len(pos) >= int(conf["maxPos"]) or cash < amount or cd.get(sym, 0) > t:
-                continue
-            m = s.metrics(i)
-            ok, total, mom, why = evaluate(m, 0, conf2)
-            if not ok and conf2.get("always") and is_candidate(m, 0, conf2):
-                ok = True
-            if ok:
-                fill = s.c[i] * (1 + sp)
-                cash -= amount
-                pos[sym] = {"entry": fill, "qty": amount / fill, "t": t, "peak": 0.0,
-                            "why": f"İvme %{m['ret5']:.2f}/5dk · hacim {m['vr']:.1f}x"}
-        # sonuç
-        eq, peak, dd = 0.0, 0.0, 0.0
-        curve = []
-        for tr in trades:
-            eq += tr["pnl"]
-            peak = max(peak, eq)
-            dd = min(dd, eq - peak)
-            curve.append(round(eq, 2))
-        per_day = {}
-        for tr in trades:
-            k = datetime.datetime.fromtimestamp(tr["sellTime"] / 1000 - 5 * 3600, datetime.timezone.utc).strftime("%d.%m")
-            dct = per_day.setdefault(k, {"day": k, "pnl": 0.0, "n": 0, "win": 0})
-            dct["pnl"] += tr["pnl"]; dct["n"] += 1; dct["win"] += tr["pnl"] > 0
-        wins = sum(1 for x in trades if x["pnl"] > 0)
-        bt_state["result"] = {
-            "days": len(use), "symbols": len(series), "trades": trades[-400:], "count": len(trades),
-            "total": sum(x["pnl"] for x in trades), "wins": wins, "rate": wins / len(trades) * 100 if trades else 0,
-            "avg": sum(x["pnl"] for x in trades) / len(trades) if trades else 0, "maxdd": dd, "curve": curve,
-            "perDay": list(per_day.values()),
-            "reasons": {r: sum(1 for x in trades if x["reason"] == r) for r in {x["reason"] for x in trades}},
-        }
+        bt_state["progress"] = "Momentum deneniyor…"
+        mom = bt_momentum(series, use, conf)
+        bt_state["progress"] = "Açılış kırılımı deneniyor…"
+        orb = bt_orb(series, use, conf)
+        runs = {"Momentum": _summary(mom, len(use), len(series)), "Açılış kırılımı": _summary(orb, len(use), len(series)),
+                "İkisi birden": _summary(mom + orb, len(use), len(series))}
+        bt_state["result"] = {"runs": runs, "active": {"momentum": "Momentum", "orb": "Açılış kırılımı",
+                                                       "both": "İkisi birden"}.get(conf.get("strategy"), "İkisi birden")}
         bt_state["progress"] = "Bitti"
     except Exception as e:
         bt_state["progress"] = "Hata: " + str(e)
     finally:
         bt_state["running"] = False
+
+
+# ================= Bilanço analisti / Kongre =================
+def analyst(sym):
+    if not sec_ua():
+        raise RuntimeError("Ayarlar'a SEC kimliğini gir (Ad Soyad + e-posta)")
+    sym = sym.upper()
+    c = cache["analyst"].get(sym)
+    if c and time.time() - c[0] < 3600:
+        return c[1]
+    cik = cik_map().get(sym)
+    if not cik:
+        raise RuntimeError(f"{sym} SEC listesinde bulunamadı")
+    raw = http_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json", ua=sec_ua(), timeout=30)
+    res = A.analyse(json.loads(raw))
+    res["symbol"] = sym
+    res["earnings_today"] = earnings_day.get(sym) == A.et_now().date()
+    cache["analyst"][sym] = (time.time(), res)
+    return res
+
+
+def congress():
+    t, rows = cache["congress"]
+    if rows is None or time.time() - t > 3600:
+        y = A.et_now().year
+        rows = []
+        for yy in (y, y - 1):
+            try:
+                rows += A.parse_ptr_index(http_get(A.INDEX_URL % yy, timeout=40), yy)
+            except Exception as e:
+                print(f"  ! Kongre {yy}: {e}")
+            if len(rows) > 60:
+                break
+        uniq = {r["doc_id"]: r for r in rows}
+        rows = sorted(uniq.values(), key=lambda r: (r["filed"], r["doc_id"]), reverse=True)
+        cache["congress"] = (time.time(), rows)
+    mem = [m.lower() for m in cfg.get("congressMembers", []) if m]
+    out = [r for r in rows if not mem or any(m in r["name"].lower() for m in mem)]
+    return out[:80]
+
+
+def congress_detail(doc, year):
+    pdf = http_get(A.PTR_URL % (int(year), doc), timeout=40)
+    ticks = A.ptr_tickers(pdf)
+    wl = set(s.upper() for s in cfg["watchlist"]) | set(wallet["positions"])
+    return {"tickers": ticks, "watched": [t for t in ticks if t in wl]}
 
 
 # ================= Ekran için =================
@@ -579,11 +870,20 @@ def snapshot():
             equity += cur * p["qty"]
             positions.append({"symbol": sym, "qty": p["qty"], "entry": p["entry"], "current": cur,
                               "plpc": (cur * (1 - float(cfg["spread"]) / 100) - p["entry"]) / p["entry"] * 100,
-                              "peak": p.get("peak", 0.0), "opened": p["opened"], "news": p["news"]})
-        radar = sorted(state["radar"].values(), key=lambda r: (r["signal"], r["score"], r["ret5"]), reverse=True)
+                              "peak": p.get("peak", 0.0), "opened": p["opened"], "news": p["news"],
+                              "strategy": p.get("strategy", "MOM"), "stop": p.get("stop"), "target": p.get("target"),
+                              "tm": p.get("tm")})
+        radar = sorted(state["radar"].values(), key=lambda r: (r["signal"], r["orb"].get("state") == "kırıldı",
+                                                               r["score"], r["ret5"]), reverse=True)
+        tt = today_trades()
+        risk = {"trades": len(tt), "maxTrades": cfg["maxTradesPerDay"], "pnl": sum(t["pnl"] for t in tt),
+                "maxLoss": cfg["maxDailyLoss"], "note": state["risk_note"],
+                "window": f"{cfg['noEntriesBefore']}–{cfg['noEntriesAfter']} NY · kapanış {cfg['flatBy']}",
+                "nyTime": A.et_now().strftime("%H:%M")}
         return {"running": state["running"], "market_open": state["market_open"], "error": state["error"],
-                "scans": state["scans"], "news": state["news"][:60], "quotes": state["quotes"], "radar": radar[:25],
-                "signals": [r["symbol"] for r in radar if r["signal"]],
+                "scans": state["scans"], "news": state["news"][:60], "quotes": state["quotes"], "radar": radar[:30],
+                "signals": [r["symbol"] for r in radar if r["signal"]], "scanner": list(state["scanner"].values()),
+                "scannerAt": state["scanner_at"], "risk": risk, "events": state["events"][-20:],
                 "cash": wallet["cash"], "equity": equity, "positions": positions, "trades": wallet["trades"],
                 "settings": {k: cfg[k] for k in DEFAULTS}}
 
@@ -593,7 +893,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def send_json(self, obj, code=200):
-        data = json.dumps(obj, ensure_ascii=False).encode()
+        data = json.dumps(obj, ensure_ascii=False, default=str).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -601,21 +901,35 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
-            with open(os.path.join(HERE, "index.html"), "rb") as f:
-                data = f.read()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(data)
-        elif self.path == "/api/status":
-            self.send_json({"ok": True, "mode": "live"})
-        elif self.path == "/api/state":
-            self.send_json(snapshot())
-        elif self.path == "/api/backtest":
-            self.send_json(bt_state)
-        else:
-            self.send_json({"error": "yok"}, 404)
+        u = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(u.query)
+        try:
+            if u.path in ("/", "/index.html"):
+                with open(os.path.join(HERE, "index.html"), "rb") as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(data)
+            elif u.path == "/api/status":
+                self.send_json({"ok": True, "mode": "live"})
+            elif u.path == "/api/state":
+                self.send_json(snapshot())
+            elif u.path == "/api/backtest":
+                self.send_json(bt_state)
+            elif u.path == "/api/analyst":
+                self.send_json(analyst(q.get("sym", [""])[0]))
+            elif u.path == "/api/congress":
+                self.send_json({"rows": congress()})
+            elif u.path == "/api/congress/detail":
+                self.send_json(congress_detail(q.get("doc", [""])[0], q.get("year", ["2026"])[0]))
+            elif u.path == "/api/scan":
+                threading.Thread(target=run_scanner, daemon=True).start()
+                self.send_json({"ok": True})
+            else:
+                self.send_json({"error": "yok"}, 404)
+        except Exception as e:
+            self.send_json({"error": str(e)}, 400)
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -630,15 +944,22 @@ class Handler(BaseHTTPRequestHandler):
                         cfg[k] = float(body[k])
                     except (TypeError, ValueError):
                         pass
-            if "newsBoost" in body:
-                cfg["newsBoost"] = bool(body["newsBoost"])
-            if "always" in body:
-                cfg["always"] = bool(body["always"])
-            if "watchlist" in body:
-                wl = body["watchlist"]
-                if isinstance(wl, str):
-                    wl = wl.replace(",", " ").split()
-                cfg["watchlist"] = [s.strip().upper() for s in wl if s.strip()][:80] or DEFAULTS["watchlist"]
+            for k in STR_KEYS:
+                if k in body:
+                    cfg[k] = str(body[k]).strip()
+            for k in BOOL_KEYS:
+                if k in body:
+                    cfg[k] = bool(body[k])
+            for k in LIST_KEYS:
+                if k in body:
+                    v = body[k]
+                    if isinstance(v, str):
+                        v = v.replace(",", " ").split() if k != "congressMembers" else v.split(",")
+                    v = [x.strip() for x in v if x.strip()]
+                    cfg[k] = [x.upper() for x in v][:80] if k != "congressMembers" else v
+            if not cfg["watchlist"]:
+                cfg["watchlist"] = DEFAULTS["watchlist"]
+            cache["cik"] = cache["cik"] if sec_ua() else None
             save_json(CONFIG_FILE, cfg)
             self.send_json({"ok": True})
         elif self.path == "/api/start":
@@ -669,8 +990,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": "Test zaten çalışıyor"})
                 return
             days = max(1, min(5, int(body.get("days", 5))))
-            conf = dict(cfg)
-            threading.Thread(target=backtest, args=(days, conf), daemon=True).start()
+            threading.Thread(target=backtest, args=(days, dict(cfg)), daemon=True).start()
             self.send_json({"ok": True})
         else:
             self.send_json({"error": "yok"}, 404)
@@ -688,11 +1008,11 @@ def open_ui(url):
 
 
 def main():
-    print("=" * 60)
-    print("  HİSSE BOTU  ·  momentum + haber desteği  ·  SAHTE PARA")
+    print("=" * 64)
+    print("  HİSSE BOTU  ·  momentum + açılış kırılımı + 11 trader skill  ·  SAHTE PARA")
     print(f"  Ekran: http://127.0.0.1:{PORT}")
     print("  Kapatmak için bu pencerede Ctrl+C")
-    print("=" * 60)
+    print("=" * 64)
     threading.Thread(target=loop, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     threading.Timer(1.0, lambda: open_ui(f"http://127.0.0.1:{PORT}")).start()
