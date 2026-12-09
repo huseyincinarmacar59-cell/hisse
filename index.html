@@ -238,10 +238,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 .rk .sc{font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rk .rank{font-family:var(--mono);font-size:11px;color:var(--mu2)}
 .tag2{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.06em;padding:3px 8px;border-radius:5px;text-align:center}
-.tag2.al{color:var(--g);background:rgba(62,230,160,.12)}.tag2.sl{color:var(--r);background:rgba(255,92,122,.12)}
-.sd{display:inline-block;font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:1px}
-.sd.long{color:var(--g);background:rgba(62,230,160,.1)}.sd.short{color:var(--r);background:rgba(255,92,122,.1)}
-.alts{width:100%;margin:6px 0 4px}.alts td{padding:8px 6px;font-size:12.5px}.alts tr.sel td{background:rgba(139,233,255,.05)}.tag2.bk{color:var(--mu);background:rgba(255,255,255,.05)}
+.tag2.al{color:var(--g);background:rgba(62,230,160,.12)}.tag2.bk{color:var(--mu);background:rgba(255,255,255,.05)}
 .probbar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.06);margin-top:4px}
 .probbar i{display:block;height:100%}
 .fd{padding:14px 20px;border-bottom:1px solid var(--hair)}
@@ -278,6 +275,37 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 .offline{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(4,6,10,.92);backdrop-filter:blur(6px)}
 .offline div{max-width:460px;text-align:center;line-height:1.7;color:var(--mu)}.offline b{color:var(--tx)}
 .err{color:var(--r)}
+/* --- İşlem Yap --- */
+.tr-grid{display:grid;grid-template-columns:230px 1fr 360px;gap:18px;margin-top:22px}
+.wl-i{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:10px 16px;border-bottom:1px solid var(--hair);cursor:pointer;font-size:12.5px}
+.wl-i:hover{background:var(--s1)}.wl-i.on{background:rgba(139,233,255,.07);box-shadow:inset 2px 0 0 var(--ice)}
+.wl-i b{font-family:var(--mono);font-weight:600}.wl-i .p{font-family:var(--mono);text-align:right}.wl-i .c{font-family:var(--mono);font-size:11px;text-align:right;grid-column:2}
+.qhead{display:flex;align-items:flex-end;gap:18px;padding:18px 20px 6px;flex-wrap:wrap}
+.qhead .s{font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:.04em}
+.qhead .px{font-family:var(--mono);font-size:30px;font-weight:500}
+.qhead .ch{font-family:var(--mono);font-size:14px}
+.ba{display:flex;gap:10px;padding:0 20px 10px;font-family:var(--mono);font-size:12px;color:var(--mu)}
+.ba span b{color:var(--tx);font-weight:500}
+#qChart{width:100%;height:300px;display:block}
+.side-t{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px 18px 6px}
+.side-t button{font:700 14px var(--sans);letter-spacing:.08em;height:44px;border-radius:10px;cursor:pointer;border:1px solid var(--hair2);background:var(--s2);color:var(--mu);transition:.15s}
+.side-t button.buy.on{background:rgba(62,230,160,.16);border-color:var(--g);color:var(--g)}
+.side-t button.sell.on{background:rgba(255,92,122,.16);border-color:var(--r);color:var(--r)}
+.tk-f{padding:8px 18px}.tk-f label{display:block;font-size:11.5px;color:var(--mu);margin-bottom:6px}
+.tk-f input{width:100%;font:500 16px var(--mono);color:var(--tx);background:#080b10;border:1px solid var(--hair2);border-radius:8px;padding:10px 12px;outline:none}
+.tk-f input:focus{border-color:var(--ice)}
+.qbtn{display:flex;gap:6px;margin-top:8px}.qbtn button{flex:1;font:500 12px var(--mono);height:30px;border-radius:7px;border:1px solid var(--hair2);background:var(--s1);color:var(--mu);cursor:pointer}
+.qbtn button:hover{color:var(--tx);border-color:rgba(255,255,255,.25)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.est{margin:10px 18px;padding:12px 14px;border-radius:10px;background:var(--s1);border:1px solid var(--hair);font-size:12.5px;color:var(--mu);line-height:1.7}
+.est b{color:var(--tx);font-family:var(--mono);font-weight:500}.est .warn{color:var(--a)}
+.go{margin:4px 18px 18px;width:calc(100% - 36px);height:50px;border-radius:12px;font:700 15px var(--sans);letter-spacing:.06em;cursor:pointer;border:none;transition:.15s}
+.go.buy{background:var(--g);color:#04110b}.go.sell{background:var(--r);color:#1a0509}.go:disabled{opacity:.4;cursor:default}
+.go:hover:not(:disabled){filter:brightness(1.08);box-shadow:0 0 24px rgba(255,255,255,.12)}
+.acct{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--hair);border-radius:16px;background:var(--s1);overflow:hidden;margin-top:18px}
+.acct .kpi b{font-size:20px}
+.xbtn{font:600 11px var(--mono);padding:5px 10px;border-radius:6px;border:1px solid rgba(255,92,122,.35);background:rgba(255,92,122,.06);color:var(--r);cursor:pointer}
+@media (max-width:1200px){.tr-grid{grid-template-columns:1fr}.acct{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:1100px){.agents{grid-template-columns:repeat(2,1fr)}.rk{grid-template-columns:24px 52px 1fr 58px 58px}.rk>:nth-child(6),.rk>:nth-child(7){display:none}.crit{grid-template-columns:1fr}}
 </style>
 </head>
@@ -297,6 +325,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 
   <div class="nav">
     <button class="on" data-v="main">Kontrol</button>
+    <button data-v="trade">İşlem Yap</button>
     <button data-v="odds">İhtimaller</button>
     <button data-v="dec">Kararlar</button>
     <button data-v="pl">Kâr / Zarar</button>
@@ -328,6 +357,45 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
         <div class="card"><div class="ch"><h3>Açık pozisyonlar</h3><span class="meta" id="posMeta">0</span></div><div class="scroll" id="posList" style="max-height:300px"></div></div>
         <div class="card" style="margin-top:18px"><div class="ch"><h3>Ajan akışı</h3><span class="meta">Tüccar · Eleştirmen · Denetçi</span></div><div class="scroll" id="feedMini" style="max-height:340px"></div></div>
       </div>
+    </div>
+  </section>
+
+  <!-- İŞLEM YAP · senin hesabın -->
+  <section class="view" id="v-trade">
+    <div class="acct">
+      <div class="kpi"><small>Hesabım · özsermaye</small><b class="num" id="mEq">$0</b></div>
+      <div class="kpi"><small>Alım gücü</small><b class="num" id="mBP">$0</b></div>
+      <div class="kpi"><small>Toplam K/Z (başlangıç $100.000)</small><b class="num" id="mTot">$0</b></div>
+      <div class="kpi"><small>Bugün kapanan K/Z</small><b class="num" id="mToday">$0</b></div>
+      <div class="kpi"><small>Sen vs bot</small><b class="num" id="mVs">—</b></div>
+    </div>
+    <div class="tr-grid">
+      <div class="card" style="align-self:start">
+        <div class="ch"><h3>Hisseler</h3></div>
+        <div style="padding:10px 12px;border-bottom:1px solid var(--hair)"><input id="qSearch" placeholder="Hisse kodu yaz: AAPL" style="width:100%;font:500 13px var(--mono);color:var(--tx);background:#080b10;border:1px solid var(--hair2);border-radius:8px;padding:9px 10px;outline:none;text-transform:uppercase"></div>
+        <div class="scroll" id="wlList" style="max-height:640px"></div>
+      </div>
+      <div class="card" style="align-self:start">
+        <div class="qhead"><span class="s" id="qSym">—</span><span class="px" id="qPx">—</span><span class="ch" id="qCh"></span><span class="grow"></span><span class="meta" id="qSess" style="font-family:var(--mono);font-size:11px;color:var(--mu)"></span></div>
+        <div class="ba"><span>ALIŞ (ask) <b id="qAsk">—</b></span><span>·</span><span>SATIŞ (bid) <b id="qBid">—</b></span><span>·</span><span>gün <b id="qHL">—</b></span></div>
+        <div class="chartbox"><canvas id="qChart"></canvas></div>
+        <div class="info" style="margin:0 20px 18px">BUY'a basınca <b>alış fiyatından (ask)</b> alırsın, SELL'e basınca <b>satış fiyatından (bid)</b> satarsın. Aradaki fark aracı kurumun payı. Elinde hisse yokken SELL'e basarsan <b>açığa satış</b> olur: fiyat düşerse kazanırsın, yükselirse kaybedersin.</div>
+      </div>
+      <div class="card" style="align-self:start">
+        <div class="ch"><h3>Emir</h3><span class="meta" id="tkMkt"></span></div>
+        <div class="side-t"><button class="buy on" id="sideBuy">BUY · AL</button><button class="sell" id="sideSell">SELL · SAT</button></div>
+        <div class="tk-f"><label>Adet</label><input type="number" id="tkQty" min="0" step="1" value="10">
+          <div class="qbtn"><button data-q="1">1</button><button data-q="10">10</button><button data-q="100">100</button><button data-usd="1000">$1K</button><button data-usd="10000">$10K</button><button data-all="1">Tümü</button></div></div>
+        <div class="tk-f two"><div><label>Zarar kes (stop) · isteğe bağlı</label><input type="number" id="tkSl" step="0.01" placeholder="fiyat"></div><div><label>Kâr al (hedef) · isteğe bağlı</label><input type="number" id="tkTp" step="0.01" placeholder="fiyat"></div></div>
+        <div class="est" id="tkEst">—</div>
+        <button class="go buy" id="tkGo">BUY · AL</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px"><div class="ch"><h3>Açık pozisyonlarım</h3><button class="btn sm" id="mReset">Hesabımı sıfırla</button></div>
+      <div class="scroll"><table><thead><tr><th>Hisse</th><th>Yön</th><th>Adet</th><th>Ort. maliyet</th><th>Fiyat</th><th>Değer</th><th>K/Z</th><th>%</th><th>Stop</th><th>Hedef</th><th></th></tr></thead><tbody id="mPos"></tbody></table></div></div>
+    <div class="cols" style="grid-template-columns:1fr 1fr">
+      <div class="card"><div class="ch"><h3>Emir geçmişi</h3></div><div class="scroll" style="max-height:380px"><table><thead><tr><th>Saat</th><th>Hisse</th><th>Emir</th><th>Adet</th><th>Fiyat</th><th>Tutar</th><th>Not</th></tr></thead><tbody id="mOrd"></tbody></table></div></div>
+      <div class="card"><div class="ch"><h3>Kapanan işlemlerim</h3><span class="meta" id="mTrMeta"></span></div><div class="scroll" style="max-height:380px"><table><thead><tr><th>Hisse</th><th>Yön</th><th>Adet</th><th>Giriş</th><th>Çıkış</th><th>K/Z</th><th>%</th><th>Neden</th></tr></thead><tbody id="mTr"></tbody></table></div></div>
     </div>
   </section>
 
@@ -365,7 +433,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
       <div style="padding:16px 20px" id="rpBody"></div>
       <div class="inl" style="border-top:1px solid var(--hair)"><button class="btn sm" id="btnRp">Provayı şimdi çalıştır</button><span class="bt-msg">Son 3 günün gerçek verisi her 10 dakikada bir tekrar oynatılır: Kâhin o ana kadarki veriyle tahmin eder, sonra gerçekte ne olduğuna bakılır. Borsa kapanınca kendiliğinden çalışır.</span></div></div>
     <div class="card" style="margin-top:18px"><div class="ch"><h3>İşlem geçmişi</h3><span class="meta">Denetçi hükmüyle</span></div>
-      <div class="scroll" style="max-height:520px"><table><thead><tr><th>Hisse</th><th>Açılış</th><th>Kapanış</th><th>K/Z</th><th>%</th><th>Neden</th><th>Kâhin</th><th>Eleştirmen</th><th>Denetçi</th><th>15 dk sonra</th></tr></thead><tbody id="trBody"></tbody></table></div></div>
+      <div class="scroll" style="max-height:520px"><table><thead><tr><th>Hisse</th><th>Alış</th><th>Satış</th><th>K/Z</th><th>%</th><th>Neden</th><th>Kâhin</th><th>Eleştirmen</th><th>Denetçi</th><th>15 dk sonra</th></tr></thead><tbody id="trBody"></tbody></table></div></div>
   </section>
 
   <!-- AYARLAR -->
@@ -375,7 +443,6 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
       <div class="sgrid">
         <div class="sec">TÜCCAR</div>
         <div class="f"><label>Kaldıraç</label><select id="sLev"><option value="1">1x · kaldıraçsız</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option></select><small>2x: paranın 2 katıyla işlem, kâr da zarar da 2 kat. Özsermaye açık pozisyonların %30'unun altına inerse hepsi zorla kapanır.</small></div>
-        <div class="f"><label>İşlem yönü</label><select id="sSides"><option value="both">BUY + SELL (ikisi de)</option><option value="long">Sadece BUY (al)</option><option value="short">Sadece SELL (açığa sat)</option></select><small>BUY yükselişten, SELL (açığa satış) düşüşten kazanır.</small></div>
         <div class="f"><label>İşlem başı risk (%)</label><input type="number" id="sRisk" step="0.1"><small>Stop çalışırsa özsermayenin en fazla bu kadarı gider.</small></div>
         <div class="f"><label>En fazla açık pozisyon</label><input type="number" id="sMaxPos" step="1"><small>Aynı anda.</small></div>
         <div class="f"><label>En az hedef ihtimali (%)</label><input type="number" id="sMinProb" step="1"><small>Kâhin'in (Denetçi düzeltmeli) hedefe gitme olasılığı.</small></div>
@@ -475,7 +542,7 @@ requestAnimationFrame(frame);
 
 
 /* ============ ÇİZİM ============ */
-const ROLES={"Gözcü":"ABD borsasını sürekli izler","Kâhin":"her hisse için 5.000 senaryo · buy ve sell","Sıralayıcı":"en olasıdan en olasısıza dizer","Tüccar":"sahte parada BUY ve SELL yapar","Eleştirmen":"her karara lehine / aleyhine","Denetçi":"kararların doğruluğunu sorgular","Haberci":"haberleri takip eder"};
+const ROLES={"Gözcü":"ABD borsasını sürekli izler","Kâhin":"her hisse için 5.000 senaryo","Sıralayıcı":"en olasıdan en olasısıza dizer","Tüccar":"sahte parada alır-satar","Eleştirmen":"her karara lehine / aleyhine","Denetçi":"kararların doğruluğunu sorgular","Haberci":"haberleri takip eder"};
 function renderAgents(){const a=V.agents||{};
   $("agents").innerHTML=Object.keys(ROLES).map((k,i)=>{const x=a[k]||{};const fresh=Date.now()-(x.time||0)<8000;
     return `<div class="ag ${x.busy?"busy":""} ${fresh?"fresh":""}"><div class="hd"><span class="live"></span><span class="no">0${i+1}</span><span class="nm">${k}</span><span class="st">${esc(x.stat||"")}</span></div>
@@ -487,11 +554,11 @@ function rkRows(list,n){if(!list.length)return '<div class="empty">Kâhin ilk he
   return `<div class="rk head"><span>#</span><span>HİSSE</span><span>EN OLASI SENARYO</span><span style="text-align:right">HEDEF</span><span style="text-align:right">STOP</span><span style="text-align:right">BEKLENEN</span><span style="text-align:center">KARAR</span></div>`+
   list.slice(0,n).map((o,i)=>`<div class="rk ${o.candidate?"cand":""}" data-sym="${esc(o.symbol)}"><span class="rank">${i+1}</span><span class="sym">${esc(o.symbol)}</span>
     <span><div class="sc">${esc(o.top.name)} · ${P(o.top.p)}</div>${probbar(o)}</span><span class="n up">${P(o.p_adj)}</span><span class="n down">${P(o.p_stop)}</span>
-    <span class="n ${cls(o.ev)}">${pct(o.ev)}</span><span class="tag2 ${o.candidate?(o.side==="short"?"sl":"al"):"bk"}" title="${esc((o.side==="short"?"SELL: ":"BUY: ")+(o.reasons||[]).join(", "))}">${o.candidate?(o.side==="short"?"SELL ADAYI":"BUY ADAYI"):esc((o.side==="short"?"sell · ":"buy · ")+((o.reasons||[])[0]||"bekle"))}</span></div>`).join("")}
+    <span class="n ${cls(o.ev)}">${pct(o.ev)}</span><span class="tag2 ${o.candidate?"al":"bk"}" title="${esc((o.reasons||[]).join(", "))}">${o.candidate?"AL ADAYI":esc((o.reasons||[])[0]||"bekle")}</span></div>`).join("")}
 function bindRk(el){el.querySelectorAll(".rk[data-sym]").forEach(r=>r.onclick=()=>{showScen(r.dataset.sym);document.querySelector('[data-v=odds]').click()})}
 function renderPositions(){const ps=V.positions||[];$("posMeta").textContent=`${ps.length} / ${S.maxPos||"—"}`;
   $("posList").innerHTML=ps.length?ps.map(p=>{const left=Math.max(0,p.horizon*60-(Date.now()-p.opened)/1000);
-    return `<div class="pos"><div class="l1"><span class="sym" style="padding:3px 8px">${esc(p.symbol)}</span><span class="sd ${p.side==="short"?"short":"long"}">${p.side==="short"?"SELL":"BUY"}</span><span class="num muted">${money(p.price)}</span><span class="pl ${cls(p.pl)}">${sMoney(p.pl)}</span></div>
+    return `<div class="pos"><div class="l1"><span class="sym" style="padding:3px 8px">${esc(p.symbol)}</span><span class="num muted">${money(p.price)}</span><span class="pl ${cls(p.pl)}">${sMoney(p.pl)}</span></div>
     <div class="l2"><span>giriş ${money(p.entry)}</span><span class="down">stop ${money(p.stop)}</span><span class="up">hedef ${money(p.target)}</span><span>kalan ${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,"0")}</span><span>Kâhin ${P(p.p_target)}</span>${p.lev>1?`<span style="color:var(--a)">${p.lev}x</span>`:""}</div></div>`}).join(""):'<div class="empty">Açık pozisyon yok</div>'}
 function feedItem(f,full){const c=f.critique;
   return `<div class="fd ${f.kind}"><div class="h"><span class="who">${esc(f.who.toUpperCase())}</span><span class="tx">${esc(f.text)}</span><span class="t">${hm(f.time)}</span></div>
@@ -518,7 +585,7 @@ function renderTop(){
 function renderPL(){const t=V.trades||[];const tot=t.reduce((a,x)=>a+x.pnl,0),w=t.filter(x=>x.pnl>0).length;
   setVal("cTotal",tot);$("cN").textContent=t.length;$("cWL").innerHTML=`<span class="up">${w}</span> / <span class="down">${t.length-w}</span>`;setVal("cAvg",t.length?tot/t.length:0);
   const good=t.filter(x=>/^Doğru karar/.test(x.judge||"")).length;$("cJudge").textContent=t.length?"%"+Math.round(good/t.length*100):"—";
-  $("trBody").innerHTML=t.slice().reverse().map(x=>`<tr><td><span class="sym" style="padding:3px 8px">${esc(x.symbol)}</span><span class="sd ${x.side==="short"?"short":"long"}">${x.side==="short"?"SELL":"BUY"}</span></td><td class="n">${dt(x.buyTime)}</td><td class="n">${dt(x.sellTime)}</td>
+  $("trBody").innerHTML=t.slice().reverse().map(x=>`<tr><td><span class="sym" style="padding:3px 8px">${esc(x.symbol)}</span></td><td class="n">${dt(x.buyTime)}</td><td class="n">${dt(x.sellTime)}</td>
     <td class="n ${cls(x.pnl)}">${sMoney(x.pnl)}</td><td class="n ${cls(x.pnlPct)}">${pct(x.pnlPct)}</td><td><span class="rs ${x.reason==="HEDEF"?"p":x.reason==="STOP"||x.reason==="TASFİYE"?"n":"o"}">${esc(x.reason)}</span></td>
     <td class="n">${P(x.p_target)}</td><td>${esc(x.verdict)}</td><td style="color:var(--a)">${esc(x.judge)}</td><td class="nw">${esc(x.after&&x.after!=="yok"?x.after:"—")}</td></tr>`).join("")||'<tr><td colspan="10" class="empty">Henüz kapanmış işlem yok</td></tr>';
   const c=V.calib||{};$("calMeta").textContent=c.n?`${c.n} işlem · Brier ${c.brier.toFixed(3)}${c.trust?" · güven ×"+c.trust.toFixed(2):""}`:"";
@@ -532,7 +599,6 @@ function renderPL(){const t=V.trades||[];const tot=t.reduce((a,x)=>a+x.pnl,0),w=
     <div><small>Kurala uyan fırsat</small><b>${rs.cand.n}</b></div>
     <div><small>Fırsatlarda kazanma</small><b>${rs.cand.n?P(rs.cand.win):"—"}</b></div>
     <div><small>İşlem başı ortalama</small><b class="${cls(rs.cand.avg_ret||0)}">${rs.cand.n?pct(rs.cand.avg_ret,3):"—"}</b></div></div>
-    ${rs.sides?`<div style="display:flex;gap:24px;font-size:12.5px;color:var(--mu);margin:-4px 0 12px">${["long","short"].map(k=>{const x=rs.sides[k]||{};return `<span><span class="sd ${k}">${k==="short"?"SELL":"BUY"}</span> ${x.n?`${x.n} fırsat · kazanma ${P(x.win)} · ort. <b class="${cls(x.avg_ret)}">${pct(x.avg_ret,3)}</b>`:"fırsat yok"}</span>`}).join("")}</div>`:""}
     <table><thead><tr><th>Kâhin dedi</th><th>Tahmin</th><th>Ortalama</th><th>Gerçekleşen</th></tr></thead><tbody>${rs.buckets.map(b=>`<tr><td class="n">${b.range}</td><td class="n">${b.n}</td><td class="n">${P(b.pred)}</td><td class="n ${b.actual>=b.pred?"up":"down"}">${P(b.actual)}</td></tr>`).join("")}</tbody></table>
     ${rs.trust?`<div class="cmt" style="margin-top:10px">Güven katsayısı ×${rs.trust.toFixed(2)}: Tüccar, Kâhin'in olasılıklarını bununla düzeltiyor.</div>`:""}`;
   let s=0;drawLine($("chart"),[0,...t.map(x=>s+=x.pnl)],"İşlemler kapandıkça grafik burada oluşacak")}
@@ -547,16 +613,68 @@ let scSym=null;
 async function showScen(sym){scSym=sym;try{const o=await api("/api/oracle?sym="+sym);if(o.error){$("scBody").innerHTML=`<div class="empty">${esc(o.error)}</div>`;return}
   $("scTitle").textContent=`${o.symbol} · ${o.n.toLocaleString("tr-TR")} senaryo`;$("scMeta").textContent=`${o.horizon} dk ileri · ${o.model_days} günlük geçmiş · ${hm(o.time)}`;
   $("scBody").innerHTML=`<div class="sim3"><div><small>Hedefe gider</small><b class="up">${P(o.p_target)}</b></div><div><small>Stopa gider</small><b class="down">${P(o.p_stop)}</b></div><div><small>İkisi de değil</small><b>${P(o.p_neither)}</b></div><div><small>Beklenen</small><b class="${cls(o.ev)}">${pct(o.ev)}</b></div></div>
-   <div style="font-size:12px;color:var(--mu);margin-bottom:6px">Seçilen yön: <b style="color:${o.side==="short"?"var(--r)":"var(--g)"}">${o.side==="short"?"SELL (açığa sat · düşerse kazanır)":"BUY (al · yükselirse kazanır)"}</b> · fiyat ${money(o.price)} · stop ${money(o.stop)} · hedef ${money(o.target)}</div>
-   <table class="alts"><thead><tr><th>Yön</th><th>Hedefe</th><th>Stopa</th><th>Beklenen</th><th></th></tr></thead><tbody>${(o.alts||[]).map(a=>`<tr class="${a.side===o.side?"sel":""}"><td><span class="sd ${a.side}">${a.side==="short"?"SELL":"BUY"}</span></td><td class="n up">${P(a.p_target)}</td><td class="n down">${P(a.p_stop)}</td><td class="n ${cls(a.ev)}">${pct(a.ev)}</td><td class="n">${a.candidate?"aday":"—"}</td></tr>`).join("")}</tbody></table>
-   <div style="font-size:11.5px;color:var(--mu2);margin:4px 0 8px">Aşağıdaki liste fiyatın ${o.horizon} dakika sonra nerede olacağı:</div>
+   <div style="font-size:12px;color:var(--mu);margin-bottom:6px">Fiyat ${money(o.price)} · stop ${money(o.stop)} · hedef ${money(o.target)}</div>
    ${o.buckets.map((b,i)=>`<div class="bk-row ${/düşer/.test(b.name)?"dn":/yatay/.test(b.name)?"fl":""}"><span class="rk2">${i+1}.</span><div><div style="margin-bottom:5px">${esc(b.name)}</div><div class="bar"><i style="width:${b.p*100}%"></i></div></div><span class="p">${(b.p*100).toFixed(1)}%</span></div>`).join("")}
-   <div style="font-size:12px;color:${o.candidate?(o.side==="short"?"var(--r)":"var(--g)"):"var(--mu)"};margin-top:10px">${o.candidate?"Sıralayıcı: "+(o.side==="short"?"SELL ADAYI":"BUY ADAYI"):"Sıralayıcı: beklemede · "+esc(o.reasons.join(", "))}</div>`}catch(e){}}
+   <div style="font-size:12px;color:${o.candidate?"var(--g)":"var(--mu)"};margin-top:10px">${o.candidate?"Sıralayıcı: AL ADAYI":"Sıralayıcı: beklemede · "+esc(o.reasons.join(", "))}</div>`}catch(e){}}
 function renderAll(){renderTop();renderAgents();renderPositions();renderFeed();
   $("rkMeta").textContent=`${(V.ranking||[]).filter(o=>o.candidate).length} aday · ${(V.ranking||[]).length} hisse`;
   $("rkMini").innerHTML=rkRows(V.ranking||[],12);bindRk($("rkMini"));
   if($("v-odds").classList.contains("on")){$("rkFull").innerHTML=rkRows(V.ranking||[],50);$("rkFull").querySelectorAll(".rk[data-sym]").forEach(r=>r.onclick=()=>showScen(r.dataset.sym))}
-  if($("v-pl").classList.contains("on"))renderPL()}
+  if($("v-pl").classList.contains("on"))renderPL();if($("v-trade").classList.contains("on")){renderWl();renderAcct()}}
+/* ---- İŞLEM YAP ---- */
+let M=null,Q=null,qSym="AAPL",tkSide="buy";
+async function loadQuote(sym){try{const q=await api("/api/quote?sym="+encodeURIComponent(sym));Q=q;qSym=q.symbol;renderQuote()}catch(e){toast(sym+": fiyat alınamadı")}}
+async function loadAcct(){try{M=await api("/api/hesabim");renderAcct()}catch(e){}}
+function myPos(){return M?(M.positions||[]).find(p=>p.symbol===qSym):null}
+function renderQuote(){if(!Q)return;$("qSym").textContent=Q.symbol;$("qPx").textContent=money(Q.price);$("qCh").innerHTML=`<span class="${cls(Q.change)}">${pct(Q.change)}</span>`;
+  $("qAsk").textContent=money(Q.ask);$("qBid").textContent=money(Q.bid);$("qHL").textContent=`${money(Q.low)} – ${money(Q.high)}`;
+  $("qSess").textContent=(Q.open?"canlı · ":"piyasa kapalı · ")+Q.session;$("tkMkt").innerHTML=Q.open?'<span style="color:var(--g)">piyasa açık</span>':'<span style="color:var(--a)">piyasa kapalı · son fiyattan alıştırma</span>';
+  drawQuote();renderTicket();document.querySelectorAll(".wl-i").forEach(e=>e.classList.toggle("on",e.dataset.sym===qSym))}
+function drawQuote(){const c=$("qChart"),r=c.getBoundingClientRect();if(!r.width||!Q)return;const d=Math.min(devicePixelRatio||1,2);c.width=r.width*d;c.height=r.height*d;
+  const x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);const w=r.width,h=r.height,L=8,Rr=62,T=10,B=22;const pts=Q.bars.map(b=>b.c);if(pts.length<2){x.fillStyle="#4d5866";x.font="13px Inter";x.textAlign="center";x.fillText("Grafik verisi yok",w/2,h/2);return}
+  const pos=myPos();let mn=Math.min(...pts,Q.price),mx=Math.max(...pts,Q.price);if(pos){mn=Math.min(mn,pos.avg);mx=Math.max(mx,pos.avg)}const pad=(mx-mn)*.08||1;mn-=pad;mx+=pad;
+  const X=i=>L+(w-L-Rr)*i/(pts.length-1),Y=v=>T+(h-T-B)*(1-(v-mn)/(mx-mn));
+  x.font="11px JetBrains Mono, monospace";x.textAlign="left";for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4,y=Y(v);x.strokeStyle="rgba(255,255,255,.05)";x.beginPath();x.moveTo(L,y);x.lineTo(w-Rr,y);x.stroke();x.fillStyle="#4d5866";x.fillText(v.toFixed(2),w-Rr+8,y+4)}
+  const up=Q.price>=pts[0],col=up?"62,230,160":"255,92,122";const g=x.createLinearGradient(0,T,0,h-B);g.addColorStop(0,`rgba(${col},.2)`);g.addColorStop(1,`rgba(${col},0)`);
+  x.beginPath();pts.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.lineTo(X(pts.length-1),h-B);x.lineTo(X(0),h-B);x.fillStyle=g;x.fill();
+  x.beginPath();pts.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.strokeStyle=`rgb(${col})`;x.lineWidth=1.6;x.stroke();
+  const line=(v,c,t)=>{const y=Y(v);x.setLineDash([4,4]);x.strokeStyle=c;x.beginPath();x.moveTo(L,y);x.lineTo(w-Rr,y);x.stroke();x.setLineDash([]);x.fillStyle=c;x.fillRect(w-Rr+2,y-9,Rr-4,18);x.fillStyle="#05080c";x.font="600 10.5px JetBrains Mono";x.fillText(t,w-Rr+6,y+4)};
+  if(pos){line(pos.avg,"#8be9ff","ORT "+pos.avg.toFixed(1));if(pos.sl)line(pos.sl,"#ff5c7a","STOP");if(pos.tp)line(pos.tp,"#3ee6a0","HEDEF")}
+  line(Q.price,up?"#3ee6a0":"#ff5c7a",Q.price.toFixed(2));x.font="10.5px JetBrains Mono";x.fillStyle="#4d5866";x.textAlign="left";
+  [0,.25,.5,.75,1].forEach(f=>{const i=Math.round((pts.length-1)*f),m=Q.bars[i].m;x.fillText(`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")} NY`,Math.min(X(i),w-Rr-60),h-6)})}
+function setSide(sd){tkSide=sd;$("sideBuy").classList.toggle("on",sd==="buy");$("sideSell").classList.toggle("on",sd==="sell");$("tkGo").className="go "+sd;renderTicket()}
+function renderTicket(){if(!Q)return;const qty=+$("tkQty").value||0,px=tkSide==="buy"?Q.ask:Q.bid,pos=myPos(),val=qty*px;
+  let note="";if(tkSide==="sell"&&!pos)note='<div class="warn">Bu hisse elinde yok: SELL = <b>açığa satış</b>. Fiyat düşerse kazanırsın, yükselirse kaybedersin.</div>';
+  else if(tkSide==="sell"&&pos&&pos.qty>0)note=qty>pos.qty?`<div class="warn">Elinde ${pos.qty} adet var: ${pos.qty} adet satılır, kalan ${(qty-pos.qty)} adet açığa satış olur.</div>`:`<div>Elindeki ${pos.qty} adetten ${qty} adet satılır.</div>`;
+  else if(tkSide==="buy"&&pos&&pos.qty<0)note=`<div>Açığa sattığın ${Math.abs(pos.qty)} adetten ${Math.min(qty,Math.abs(pos.qty))} adet geri alınır (pozisyon kapanır).</div>`;
+  $("tkEst").innerHTML=`${tkSide==="buy"?"Alış":"Satış"} fiyatı <b>${money(px)}</b> · tahmini tutar <b>${money(val)}</b><br>Alım gücü <b>${M?money(M.buyingPower):"—"}</b>${note}`;
+  $("tkGo").textContent=`${tkSide==="buy"?"BUY · AL":"SELL · SAT"} · ${qty||0} ${Q.symbol}`;$("tkGo").disabled=!(qty>0)}
+function renderAcct(){if(!M)return;$("mEq").textContent=money(M.equity);$("mBP").textContent=money(M.buyingPower);setVal("mTot",M.total);setVal("mToday",M.realizedToday);
+  const botT=(V.equity||0)-((V.settings||{}).startCash||100000);$("mVs").innerHTML=`<span class="${cls(M.total)}">${sMoney(M.total)}</span> <span class="muted" style="font-size:13px">/ bot</span> <span class="${cls(botT)}">${sMoney(botT)}</span>`;
+  $("mPos").innerHTML=(M.positions||[]).map(p=>`<tr><td><span class="sym" style="padding:3px 8px;cursor:pointer" onclick="pickSym('${esc(p.symbol)}')">${esc(p.symbol)}</span></td><td><span class="rs ${p.qty>0?"p":"n"}">${p.qty>0?"BUY":"SELL (açığa)"}</span></td>
+    <td class="n">${Math.abs(p.qty)}</td><td class="n">${money(p.avg)}</td><td class="n">${money(p.price)}</td><td class="n">${money(p.value)}</td><td class="n ${cls(p.pl)}">${sMoney(p.pl)}</td><td class="n ${cls(p.plpc)}">${pct(p.plpc)}</td>
+    <td class="n">${p.sl?money(p.sl):"—"}</td><td class="n">${p.tp?money(p.tp):"—"}</td><td><button class="xbtn" onclick="closePos('${esc(p.symbol)}')">KAPAT</button></td></tr>`).join("")||'<tr><td colspan="11" class="empty">Açık pozisyonun yok. Bir hisse seç, BUY ya da SELL\'e bas.</td></tr>';
+  $("mOrd").innerHTML=(M.orders||[]).slice().reverse().map(o=>`<tr><td class="n">${hm(o.time)}</td><td>${esc(o.symbol)}</td><td><span class="rs ${o.side==="buy"?"p":"n"}">${o.side==="buy"?"BUY":"SELL"}</span></td><td class="n">${o.qty}</td><td class="n">${money(o.fill)}</td><td class="n">${money(o.value)}</td><td class="nw">${o.reason!=="ELLE"?esc(o.reason):""}${o.realized?` <span class="${cls(o.realized)}">${sMoney(o.realized)}</span>`:""}${o.marketOpen?"":' <span class="muted">· kapalı piyasa</span>'}</td></tr>`).join("")||'<tr><td colspan="7" class="empty">Henüz emir yok</td></tr>';
+  const tr=M.trades||[];const w=tr.filter(t=>t.pnl>0).length;$("mTrMeta").textContent=tr.length?`${tr.length} işlem · kazanma %${Math.round(w/tr.length*100)}`:"";
+  $("mTr").innerHTML=tr.slice().reverse().map(t=>`<tr><td>${esc(t.symbol)}</td><td><span class="rs ${t.side==="long"?"p":"n"}">${t.side==="long"?"BUY":"SELL"}</span></td><td class="n">${t.qty}</td><td class="n">${money(t.entry)}</td><td class="n">${money(t.exit)}</td><td class="n ${cls(t.pnl)}">${sMoney(t.pnl)}</td><td class="n ${cls(t.pnlPct)}">${pct(t.pnlPct)}</td><td>${esc(t.reason)}</td></tr>`).join("")||'<tr><td colspan="8" class="empty">Henüz kapanan işlem yok</td></tr>';
+  renderTicket()}
+function renderWl(){const q=V.tape||[];if(!q.length)return;const html=q.slice().sort((a,b)=>a.symbol.localeCompare(b.symbol)).map(x=>`<div class="wl-i ${x.symbol===qSym?"on":""}" data-sym="${esc(x.symbol)}"><b>${esc(x.symbol)}</b><span class="p">${x.price.toFixed(2)}</span><span class="c ${cls(x.change)}">${pct(x.change)}</span></div>`).join("");
+  if($("wlList")._h!==html){$("wlList")._h=html;$("wlList").innerHTML=html;$("wlList").querySelectorAll(".wl-i").forEach(e=>e.onclick=()=>pickSym(e.dataset.sym))}}
+function pickSym(s){qSym=s.toUpperCase();$("tkSl").value="";$("tkTp").value="";loadQuote(qSym)}
+async function closePos(sym){const r=await fetch("/api/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:sym})}).then(r=>r.json());
+  toast(r.ok?`${sym} kapatıldı · ${r.order.realized?sMoney(r.order.realized):""}`:r.error);beep(r.ok?990:330);loadAcct()}
+$("sideBuy").onclick=()=>setSide("buy");$("sideSell").onclick=()=>setSide("sell");$("tkQty").oninput=renderTicket;
+document.querySelectorAll(".qbtn button").forEach(b=>b.onclick=()=>{if(!Q)return;const px=tkSide==="buy"?Q.ask:Q.bid;
+  if(b.dataset.q)$("tkQty").value=b.dataset.q;else if(b.dataset.usd)$("tkQty").value=Math.max(1,Math.floor(+b.dataset.usd/px));
+  else{const p=myPos();$("tkQty").value=p?Math.abs(p.qty):Math.floor((M?M.buyingPower:0)/px)}renderTicket()});
+$("qSearch").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.value.trim()){pickSym(e.target.value.trim());e.target.value=""}});
+$("tkGo").onclick=async()=>{const qty=+$("tkQty").value;if(!(qty>0)||!Q)return;$("tkGo").disabled=true;
+  const body={symbol:Q.symbol,side:tkSide,qty};const sl=$("tkSl").value,tp=$("tkTp").value;if(sl)body.sl=+sl;if(tp)body.tp=+tp;
+  const r=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({ok:false,error:"bağlantı yok"}));
+  if(r.ok){const o=r.order;toast(`${o.side==="buy"?"BUY":"SELL"} ${o.qty} ${o.symbol} @ ${money(o.fill)} doldu${o.realized?" · "+sMoney(o.realized):""}`);beep(o.side==="buy"?880:660);if(o.side==="buy")signal(GRN);else hit(1,RED,1)}
+  else toast("Emir reddedildi: "+r.error);$("tkGo").disabled=false;loadAcct()};
+let rs0=0;$("mReset").onclick=async()=>{if(Date.now()-rs0>3000){rs0=Date.now();toast("Emin misin? Hesabını sıfırlamak için tekrar bas");return}await api("/api/hesabim/reset",{});toast("Hesabın sıfırlandı: $100.000");loadAcct()};
+setInterval(()=>{if($("v-trade").classList.contains("on")){loadAcct();if(qSym)loadQuote(qSym)}},2000);
 /* ---- olaylar ---- */
 let lastKahin=0,lastFeed=null,actx=null;
 function beep(f){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.14)}catch(e){}}
@@ -571,10 +689,10 @@ let filled=false;
 async function poll(){try{V=await api("/api/state");S=V.settings;$("offline").style.display="none";if(!filled){fill();filled=true}events();renderAll()}catch(e){$("offline").style.display="flex"}}
 /* ---- ayarlar ---- */
 const F={sRisk:"riskPct",sMaxPos:"maxPos",sMinEV:"minEV",sDL:"maxDailyLossPct",sSims:"sims",sH:"horizon",sStopAtr:"stopAtr",sR:"rMult",sSpread:"spread",sCd:"cooldownMin",sStart:"startCash"};
-function fill(){for(const id in F)$(id).value=S[F[id]];$("sLev").value=String(+S.leverage);$("sSides").value=S.sides||"both";$("sMinProb").value=Math.round(S.minProb*100);
+function fill(){for(const id in F)$(id).value=S[F[id]];$("sLev").value=String(+S.leverage);$("sMinProb").value=Math.round(S.minProb*100);
   $("sNB").value=S.noEntriesBefore;$("sNA").value=S.noEntriesAfter;$("sFlat").value=S.flatBy;$("sWatch").value=(S.watchlist||[]).join(" ")}
 $("btnSave").onclick=async()=>{const o={};for(const id in F){const v=parseFloat($(id).value);if(!isNaN(v))o[F[id]]=v}
-  o.leverage=+$("sLev").value;o.sides=$("sSides").value;o.minProb=(+$("sMinProb").value||50)/100;o.noEntriesBefore=$("sNB").value;o.noEntriesAfter=$("sNA").value;o.flatBy=$("sFlat").value;
+  o.leverage=+$("sLev").value;o.minProb=(+$("sMinProb").value||50)/100;o.noEntriesBefore=$("sNB").value;o.noEntriesAfter=$("sNA").value;o.flatBy=$("sFlat").value;
   o.watchlist=$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);
   try{await api("/api/settings",o);toast("Kaydedildi");filled=false;poll()}catch(e){toast("Kaydedilemedi")}};
 $("btnRp").onclick=async()=>{await api("/api/replay");toast("Gece provası başladı, birkaç dakika sürer")};
@@ -583,7 +701,8 @@ $("btnStop").onclick=async()=>{await api("/api/stop",{});poll()};
 $("btnSellAll").onclick=async()=>{await api("/api/stop",{sell_all:true});toast("Durduruldu, hepsi satıldı");poll()};
 let arm=0;$("btnReset").onclick=async()=>{if(Date.now()-arm>3000){arm=Date.now();toast("Emin misin? Sıfırlamak için tekrar bas");return}await api("/api/reset",{});toast("Cüzdan sıfırlandı");poll()};
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("on",x===b));
-  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));renderAll();if(b.dataset.v==="main")setTimeout(rs,0);if(b.dataset.v==="set")fill()});
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));renderAll();if(b.dataset.v==="main")setTimeout(rs,0);if(b.dataset.v==="set")fill();if(b.dataset.v==="trade"){renderWl();loadAcct();loadQuote(qSym)}});
+addEventListener("resize",()=>{if($("v-trade").classList.contains("on"))drawQuote()});
 setInterval(renderPositions,1000);
 if(location.protocol==="file:")$("offline").style.display="flex";else{poll();setInterval(poll,1500);setInterval(()=>{if(scSym&&$("v-odds").classList.contains("on"))showScen(scSym)},5000)}
 </script>
