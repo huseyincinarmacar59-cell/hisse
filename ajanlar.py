@@ -143,8 +143,10 @@ def state_of(s, model):
     return 0 if s < model["lo"] else 2 if s > model["hi"] else 1
 
 
-def simulate(model, recent_rets, entry, stop, target, horizon=30, n=5000, vol_scale=1.0, seed=None):
-    """n senaryo, 'horizon' dakika. Döner: olasılıklar, beklenen getiri, son fiyat dağılımı."""
+def simulate(model, recent_rets, entry, stop, target, horizon=30, n=5000, vol_scale=1.0, seed=None, side="long"):
+    """n senaryo, 'horizon' dakika. side='long' (buy: yükselişten kazanır) ya da 'short' (sell: düşüşten kazanır).
+    Döner: olasılıklar, beklenen getiri, son fiyat dağılımı."""
+    short = side == "short"
     rng = random.Random(seed)
     pools = model["pools"]
     lo, hi = model["lo"], model["hi"]
@@ -168,9 +170,9 @@ def simulate(model, recent_rets, entry, stop, target, horizon=30, n=5000, vol_sc
             s += r - win.pop(0)
             win.append(r)
             if out is None:
-                if x <= lstop:
+                if (x >= lstop) if short else (x <= lstop):
                     out = "s"
-                elif x >= ltgt:
+                elif (x <= ltgt) if short else (x >= ltgt):
                     out = "t"
         if out == "t":
             tgt += 1; exit_rets.append(ltgt)
@@ -180,9 +182,10 @@ def simulate(model, recent_rets, entry, stop, target, horizon=30, n=5000, vol_sc
             exit_rets.append(x)
         finals.append(x)
     pt, ps = tgt / n, stp / n
-    exp_ret = sum(math.exp(r) - 1 for r in exit_rets) / n * 100       # stop/hedef uygulanmış beklenen getiri %
+    sign = -1 if short else 1
+    exp_ret = sum(sign * (math.exp(r) - 1) for r in exit_rets) / n * 100   # stop/hedef uygulanmış beklenen getiri %
     up = sum(1 for f in finals if f > 0) / n
-    return {"n": n, "horizon": horizon, "p_target": pt, "p_stop": ps, "p_neither": 1 - pt - ps,
+    return {"n": n, "horizon": horizon, "side": side, "p_target": pt, "p_stop": ps, "p_neither": 1 - pt - ps,
             "p_up": up, "exp_ret": exp_ret, "finals": finals}
 
 
@@ -217,16 +220,17 @@ def scenario_buckets(finals, entry, edges_pct=(-1.0, -0.5, -0.2, 0.2, 0.5, 1.0))
 
 
 # ===================================================== TÜCCAR · plan
-def plan_trade(price, atr, stop_atr=2.5, r_mult=1.5, min_stop_pct=0.15):
+def plan_trade(price, atr, stop_atr=2.5, r_mult=1.5, min_stop_pct=0.15, side="long"):
+    """Buy: stop aşağıda, hedef yukarıda. Sell (açığa satış): stop yukarıda, hedef aşağıda."""
     dist = max(atr * stop_atr, price * min_stop_pct / 100)
-    stop = round(price - dist, 2)
-    target = round(price + dist * r_mult, 2)
-    return stop, target
+    if side == "short":
+        return round(price + dist, 2), round(price - dist * r_mult, 2)
+    return round(price - dist, 2), round(price + dist * r_mult, 2)
 
 
 def size(equity, cash_free, price, stop, risk_pct, leverage, max_pos_pct=25):
     """Riske göre adet: kayıp stopta = özsermayenin risk_pct %'si. Kaldıraç alım gücünü artırır."""
-    per = price - stop
+    per = abs(price - stop)
     if per <= 0:
         return 0
     qty = (equity * risk_pct / 100) / per
@@ -254,38 +258,46 @@ def news_score(text):
 
 
 # ===================================================== ELEŞTİRMEN
-def critique(sym, sim, wm, news, trust, now_m, lev, recent_same):
-    """Lehine / aleyhine maddeler. Her madde sayılara dayanır."""
+def critique(sym, sim, wm, news, trust, now_m, lev, recent_same, side="long"):
+    """Lehine / aleyhine maddeler. Her madde sayılara dayanır. side: long (buy) / short (sell)."""
     pro, con = [], []
+    short = side == "short"
     pt, ps = sim["p_target"], sim["p_stop"]
     if pt > ps:
         pro.append(f"5.000 senaryonun %{pt * 100:.0f}'i hedefe, %{ps * 100:.0f}'i stopa gidiyor")
     else:
         con.append(f"Stopa giden senaryo (%{ps * 100:.0f}) hedefe gidenden (%{pt * 100:.0f}) fazla")
-    ev = sim.get("ev", sim["exp_ret"])
+    ev = sim.get("ev", sim.get("exp_ret", 0.0))
     if ev > 0:
         pro.append(f"Masraflar düşülünce beklenen getiri pozitif (%{ev:.2f})")
     else:
         con.append(f"Masraflar düşülünce beklenen getiri sıfır ya da negatif (%{ev:.2f})")
-    if sim["p_neither"] > 0.4:
+    if sim.get("p_neither", 0) > 0.4:
         con.append(f"Senaryoların %{sim['p_neither'] * 100:.0f}'inde ne hedef ne stop: süre dolunca rastgele bir yerde çıkılabilir")
     if wm:
         if wm["vr"] >= 1.5:
             pro.append(f"Hacim normalin {wm['vr']:.1f} katı, hareketin arkasında para var")
         elif wm["vr"] < 0.8:
             con.append(f"Hacim zayıf ({wm['vr']:.1f}x), hareket kolay sönebilir")
-        if wm["above"]:
-            pro.append("Fiyat gün ortalamasının (VWAP) üstünde")
+        if wm["above"] != short:
+            pro.append("Fiyat gün ortalamasının (VWAP) " + ("altında, satıcılar baskın" if short else "üstünde, alıcılar baskın"))
         else:
-            con.append("Fiyat gün ortalamasının (VWAP) altında")
-        if wm["ret5"] > 1.5:
+            con.append("Fiyat gün ortalamasının (VWAP) " + ("üstünde, alıcılar hâlâ güçlü" if short else "altında, satıcılar baskın"))
+        if not short and wm["ret5"] > 1.5:
             con.append(f"Son 5 dakikada zaten %{wm['ret5']:.1f} yükselmiş, geç kalmış olabiliriz")
-        if wm["day"] < -3:
+        if short and wm["ret5"] < -1.5:
+            con.append(f"Son 5 dakikada zaten %{abs(wm['ret5']):.1f} düşmüş, dipten satıyor olabiliriz")
+        if not short and wm["day"] < -3:
             con.append(f"Gün içinde %{wm['day']:.1f} düşmüş, düşen bıçağı tutma riski var")
-    if news >= 2:
-        pro.append(f"Olumlu haber var (+{news})")
-    elif news <= -2:
-        con.append(f"Olumsuz haber var ({news})")
+        if short and wm["day"] > 3:
+            con.append(f"Gün içinde %{wm['day']:.1f} yükselmiş, güçlü trende karşı satış riskli")
+    good, bad = (news <= -2, news >= 2) if short else (news >= 2, news <= -2)
+    if good:
+        pro.append(f"Haber yönü işlemi destekliyor ({news:+d})")
+    elif bad:
+        con.append(f"Haber yönü işlemin tersine ({news:+d})")
+    if short:
+        con.append("Açığa satışta fiyat yükselirse zarar eder; stop yukarıda")
     if now_m < OPEN_MIN + 30:
         con.append("Açılışın ilk yarım saati, fiyatlar çok oynak")
     elif 12 * 60 <= now_m < 13 * 60 + 30:
@@ -346,7 +358,7 @@ def calibration(trades):
 
 
 # ===================================================== DENETÇİ · GECE PROVASI
-def replay_symbol(bars, cfg, days=3, step=10, n=1000):
+def replay_symbol(bars, cfg, days=3, step=10, n=1000, sides=("long", "short")):
     """Geçmiş günlerde her 'step' dakikada bir: o ana kadarki veriyle Kâhin tahmini yap,
     sonra gerçekte ne olduğuna bak. Gelecek veriye bakılmaz (sadece tahmin anından öncesi kullanılır)."""
     H = int(cfg["horizon"])
@@ -365,20 +377,22 @@ def replay_symbol(bars, cfg, days=3, step=10, n=1000):
                 continue
             price = db[k]["c"]
             atr = sum(b["h"] - b["l"] for b in db[k - 14:k + 1]) / 15
-            stop, target = plan_trade(price, atr, float(cfg["stopAtr"]), float(cfg["rMult"]))
             closes = [b["c"] for b in db[k - STATE_LB:k + 1]]
             recent = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes)) if closes[i - 1]]
-            sim = simulate(model, recent, price, stop, target, H, n, 1.0, seed=k)
-            sim.pop("finals")
-            outcome, exit_px = "SÜRE", db[min(len(db) - 1, k + H)]["c"]
-            for b in db[k + 1:k + 1 + H]:
-                if b["l"] <= stop:
-                    outcome, exit_px = "STOP", stop; break
-                if b["h"] >= target:
-                    outcome, exit_px = "HEDEF", target; break
-            ev = sim["exp_ret"] - cost
-            out.append({"day": str(d), "m": db[k]["m"], "p_target": sim["p_target"], "p_stop": sim["p_stop"],
-                        "ev": ev, "outcome": outcome, "ret": (exit_px / price - 1) * 100 - cost})
+            for side in sides:
+                short = side == "short"
+                stop, target = plan_trade(price, atr, float(cfg["stopAtr"]), float(cfg["rMult"]), side=side)
+                sim = simulate(model, recent, price, stop, target, H, n, 1.0, seed=k, side=side)
+                sim.pop("finals")
+                outcome, exit_px = "SÜRE", db[min(len(db) - 1, k + H)]["c"]
+                for b in db[k + 1:k + 1 + H]:
+                    if (b["h"] >= stop) if short else (b["l"] <= stop):
+                        outcome, exit_px = "STOP", stop; break
+                    if (b["l"] <= target) if short else (b["h"] >= target):
+                        outcome, exit_px = "HEDEF", target; break
+                ret = ((price - exit_px) if short else (exit_px - price)) / price * 100 - cost
+                out.append({"day": str(d), "m": db[k]["m"], "side": side, "p_target": sim["p_target"],
+                            "p_stop": sim["p_stop"], "ev": sim["exp_ret"] - cost, "outcome": outcome, "ret": ret})
     return out
 
 
@@ -407,6 +421,7 @@ def replay_summary(samples, cfg, trust=1.0):
             buckets.append({"range": f"%{int(lo * 100)}–{int(lo * 100) + 10}", "n": len(b),
                             "pred": sum(x["p_target"] for x in b) / len(b), "actual": sum(hit(x) for x in b) / len(b)})
     allst, cst = stats(samples), stats(c)
+    sides = {sd: stats([x for x in c if x.get("side", "long") == sd]) for sd in ("long", "short")}
     trust_new = None
     if allst["n"] >= 100 and allst["pred"]:
         trust_new = max(0.6, min(1.2, allst["actual"] / allst["pred"]))
@@ -418,4 +433,4 @@ def replay_summary(samples, cfg, trust=1.0):
         verdict = f"Kurallar geçmiş günlerde başabaş civarında (%{cst['avg_ret']:+.3f}/işlem): belirgin bir avantaj yok."
     else:
         verdict = f"Kurallar geçmiş günlerde ekside (%{cst['avg_ret']:+.3f}/işlem): bu ayarlarla para kaybettirir."
-    return {"all": allst, "cand": cst, "buckets": buckets, "trust": trust_new, "verdict": verdict}
+    return {"all": allst, "cand": cst, "sides": sides, "buckets": buckets, "trust": trust_new, "verdict": verdict}

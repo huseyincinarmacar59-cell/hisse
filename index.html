@@ -238,7 +238,10 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
 .rk .sc{font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rk .rank{font-family:var(--mono);font-size:11px;color:var(--mu2)}
 .tag2{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.06em;padding:3px 8px;border-radius:5px;text-align:center}
-.tag2.al{color:var(--g);background:rgba(62,230,160,.12)}.tag2.bk{color:var(--mu);background:rgba(255,255,255,.05)}
+.tag2.al{color:var(--g);background:rgba(62,230,160,.12)}.tag2.sl{color:var(--r);background:rgba(255,92,122,.12)}
+.sd{display:inline-block;font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:1px}
+.sd.long{color:var(--g);background:rgba(62,230,160,.1)}.sd.short{color:var(--r);background:rgba(255,92,122,.1)}
+.alts{width:100%;margin:6px 0 4px}.alts td{padding:8px 6px;font-size:12.5px}.alts tr.sel td{background:rgba(139,233,255,.05)}.tag2.bk{color:var(--mu);background:rgba(255,255,255,.05)}
 .probbar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.06);margin-top:4px}
 .probbar i{display:block;height:100%}
 .fd{padding:14px 20px;border-bottom:1px solid var(--hair)}
@@ -362,7 +365,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
       <div style="padding:16px 20px" id="rpBody"></div>
       <div class="inl" style="border-top:1px solid var(--hair)"><button class="btn sm" id="btnRp">Provayı şimdi çalıştır</button><span class="bt-msg">Son 3 günün gerçek verisi her 10 dakikada bir tekrar oynatılır: Kâhin o ana kadarki veriyle tahmin eder, sonra gerçekte ne olduğuna bakılır. Borsa kapanınca kendiliğinden çalışır.</span></div></div>
     <div class="card" style="margin-top:18px"><div class="ch"><h3>İşlem geçmişi</h3><span class="meta">Denetçi hükmüyle</span></div>
-      <div class="scroll" style="max-height:520px"><table><thead><tr><th>Hisse</th><th>Alış</th><th>Satış</th><th>K/Z</th><th>%</th><th>Neden</th><th>Kâhin</th><th>Eleştirmen</th><th>Denetçi</th><th>15 dk sonra</th></tr></thead><tbody id="trBody"></tbody></table></div></div>
+      <div class="scroll" style="max-height:520px"><table><thead><tr><th>Hisse</th><th>Açılış</th><th>Kapanış</th><th>K/Z</th><th>%</th><th>Neden</th><th>Kâhin</th><th>Eleştirmen</th><th>Denetçi</th><th>15 dk sonra</th></tr></thead><tbody id="trBody"></tbody></table></div></div>
   </section>
 
   <!-- AYARLAR -->
@@ -372,6 +375,7 @@ body.live .demo-only{display:none} body:not(.live) .live-only{display:none}
       <div class="sgrid">
         <div class="sec">TÜCCAR</div>
         <div class="f"><label>Kaldıraç</label><select id="sLev"><option value="1">1x · kaldıraçsız</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option></select><small>2x: paranın 2 katıyla işlem, kâr da zarar da 2 kat. Özsermaye açık pozisyonların %30'unun altına inerse hepsi zorla kapanır.</small></div>
+        <div class="f"><label>İşlem yönü</label><select id="sSides"><option value="both">BUY + SELL (ikisi de)</option><option value="long">Sadece BUY (al)</option><option value="short">Sadece SELL (açığa sat)</option></select><small>BUY yükselişten, SELL (açığa satış) düşüşten kazanır.</small></div>
         <div class="f"><label>İşlem başı risk (%)</label><input type="number" id="sRisk" step="0.1"><small>Stop çalışırsa özsermayenin en fazla bu kadarı gider.</small></div>
         <div class="f"><label>En fazla açık pozisyon</label><input type="number" id="sMaxPos" step="1"><small>Aynı anda.</small></div>
         <div class="f"><label>En az hedef ihtimali (%)</label><input type="number" id="sMinProb" step="1"><small>Kâhin'in (Denetçi düzeltmeli) hedefe gitme olasılığı.</small></div>
@@ -471,7 +475,7 @@ requestAnimationFrame(frame);
 
 
 /* ============ ÇİZİM ============ */
-const ROLES={"Gözcü":"ABD borsasını sürekli izler","Kâhin":"her hisse için 5.000 senaryo","Sıralayıcı":"en olasıdan en olasısıza dizer","Tüccar":"sahte parada alır-satar","Eleştirmen":"her karara lehine / aleyhine","Denetçi":"kararların doğruluğunu sorgular","Haberci":"haberleri takip eder"};
+const ROLES={"Gözcü":"ABD borsasını sürekli izler","Kâhin":"her hisse için 5.000 senaryo · buy ve sell","Sıralayıcı":"en olasıdan en olasısıza dizer","Tüccar":"sahte parada BUY ve SELL yapar","Eleştirmen":"her karara lehine / aleyhine","Denetçi":"kararların doğruluğunu sorgular","Haberci":"haberleri takip eder"};
 function renderAgents(){const a=V.agents||{};
   $("agents").innerHTML=Object.keys(ROLES).map((k,i)=>{const x=a[k]||{};const fresh=Date.now()-(x.time||0)<8000;
     return `<div class="ag ${x.busy?"busy":""} ${fresh?"fresh":""}"><div class="hd"><span class="live"></span><span class="no">0${i+1}</span><span class="nm">${k}</span><span class="st">${esc(x.stat||"")}</span></div>
@@ -483,11 +487,11 @@ function rkRows(list,n){if(!list.length)return '<div class="empty">Kâhin ilk he
   return `<div class="rk head"><span>#</span><span>HİSSE</span><span>EN OLASI SENARYO</span><span style="text-align:right">HEDEF</span><span style="text-align:right">STOP</span><span style="text-align:right">BEKLENEN</span><span style="text-align:center">KARAR</span></div>`+
   list.slice(0,n).map((o,i)=>`<div class="rk ${o.candidate?"cand":""}" data-sym="${esc(o.symbol)}"><span class="rank">${i+1}</span><span class="sym">${esc(o.symbol)}</span>
     <span><div class="sc">${esc(o.top.name)} · ${P(o.top.p)}</div>${probbar(o)}</span><span class="n up">${P(o.p_adj)}</span><span class="n down">${P(o.p_stop)}</span>
-    <span class="n ${cls(o.ev)}">${pct(o.ev)}</span><span class="tag2 ${o.candidate?"al":"bk"}" title="${esc((o.reasons||[]).join(", "))}">${o.candidate?"AL ADAYI":esc((o.reasons||[])[0]||"bekle")}</span></div>`).join("")}
+    <span class="n ${cls(o.ev)}">${pct(o.ev)}</span><span class="tag2 ${o.candidate?(o.side==="short"?"sl":"al"):"bk"}" title="${esc((o.side==="short"?"SELL: ":"BUY: ")+(o.reasons||[]).join(", "))}">${o.candidate?(o.side==="short"?"SELL ADAYI":"BUY ADAYI"):esc((o.side==="short"?"sell · ":"buy · ")+((o.reasons||[])[0]||"bekle"))}</span></div>`).join("")}
 function bindRk(el){el.querySelectorAll(".rk[data-sym]").forEach(r=>r.onclick=()=>{showScen(r.dataset.sym);document.querySelector('[data-v=odds]').click()})}
 function renderPositions(){const ps=V.positions||[];$("posMeta").textContent=`${ps.length} / ${S.maxPos||"—"}`;
   $("posList").innerHTML=ps.length?ps.map(p=>{const left=Math.max(0,p.horizon*60-(Date.now()-p.opened)/1000);
-    return `<div class="pos"><div class="l1"><span class="sym" style="padding:3px 8px">${esc(p.symbol)}</span><span class="num muted">${money(p.price)}</span><span class="pl ${cls(p.pl)}">${sMoney(p.pl)}</span></div>
+    return `<div class="pos"><div class="l1"><span class="sym" style="padding:3px 8px">${esc(p.symbol)}</span><span class="sd ${p.side==="short"?"short":"long"}">${p.side==="short"?"SELL":"BUY"}</span><span class="num muted">${money(p.price)}</span><span class="pl ${cls(p.pl)}">${sMoney(p.pl)}</span></div>
     <div class="l2"><span>giriş ${money(p.entry)}</span><span class="down">stop ${money(p.stop)}</span><span class="up">hedef ${money(p.target)}</span><span>kalan ${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,"0")}</span><span>Kâhin ${P(p.p_target)}</span>${p.lev>1?`<span style="color:var(--a)">${p.lev}x</span>`:""}</div></div>`}).join(""):'<div class="empty">Açık pozisyon yok</div>'}
 function feedItem(f,full){const c=f.critique;
   return `<div class="fd ${f.kind}"><div class="h"><span class="who">${esc(f.who.toUpperCase())}</span><span class="tx">${esc(f.text)}</span><span class="t">${hm(f.time)}</span></div>
@@ -514,7 +518,7 @@ function renderTop(){
 function renderPL(){const t=V.trades||[];const tot=t.reduce((a,x)=>a+x.pnl,0),w=t.filter(x=>x.pnl>0).length;
   setVal("cTotal",tot);$("cN").textContent=t.length;$("cWL").innerHTML=`<span class="up">${w}</span> / <span class="down">${t.length-w}</span>`;setVal("cAvg",t.length?tot/t.length:0);
   const good=t.filter(x=>/^Doğru karar/.test(x.judge||"")).length;$("cJudge").textContent=t.length?"%"+Math.round(good/t.length*100):"—";
-  $("trBody").innerHTML=t.slice().reverse().map(x=>`<tr><td><span class="sym" style="padding:3px 8px">${esc(x.symbol)}</span></td><td class="n">${dt(x.buyTime)}</td><td class="n">${dt(x.sellTime)}</td>
+  $("trBody").innerHTML=t.slice().reverse().map(x=>`<tr><td><span class="sym" style="padding:3px 8px">${esc(x.symbol)}</span><span class="sd ${x.side==="short"?"short":"long"}">${x.side==="short"?"SELL":"BUY"}</span></td><td class="n">${dt(x.buyTime)}</td><td class="n">${dt(x.sellTime)}</td>
     <td class="n ${cls(x.pnl)}">${sMoney(x.pnl)}</td><td class="n ${cls(x.pnlPct)}">${pct(x.pnlPct)}</td><td><span class="rs ${x.reason==="HEDEF"?"p":x.reason==="STOP"||x.reason==="TASFİYE"?"n":"o"}">${esc(x.reason)}</span></td>
     <td class="n">${P(x.p_target)}</td><td>${esc(x.verdict)}</td><td style="color:var(--a)">${esc(x.judge)}</td><td class="nw">${esc(x.after&&x.after!=="yok"?x.after:"—")}</td></tr>`).join("")||'<tr><td colspan="10" class="empty">Henüz kapanmış işlem yok</td></tr>';
   const c=V.calib||{};$("calMeta").textContent=c.n?`${c.n} işlem · Brier ${c.brier.toFixed(3)}${c.trust?" · güven ×"+c.trust.toFixed(2):""}`:"";
@@ -528,6 +532,7 @@ function renderPL(){const t=V.trades||[];const tot=t.reduce((a,x)=>a+x.pnl,0),w=
     <div><small>Kurala uyan fırsat</small><b>${rs.cand.n}</b></div>
     <div><small>Fırsatlarda kazanma</small><b>${rs.cand.n?P(rs.cand.win):"—"}</b></div>
     <div><small>İşlem başı ortalama</small><b class="${cls(rs.cand.avg_ret||0)}">${rs.cand.n?pct(rs.cand.avg_ret,3):"—"}</b></div></div>
+    ${rs.sides?`<div style="display:flex;gap:24px;font-size:12.5px;color:var(--mu);margin:-4px 0 12px">${["long","short"].map(k=>{const x=rs.sides[k]||{};return `<span><span class="sd ${k}">${k==="short"?"SELL":"BUY"}</span> ${x.n?`${x.n} fırsat · kazanma ${P(x.win)} · ort. <b class="${cls(x.avg_ret)}">${pct(x.avg_ret,3)}</b>`:"fırsat yok"}</span>`}).join("")}</div>`:""}
     <table><thead><tr><th>Kâhin dedi</th><th>Tahmin</th><th>Ortalama</th><th>Gerçekleşen</th></tr></thead><tbody>${rs.buckets.map(b=>`<tr><td class="n">${b.range}</td><td class="n">${b.n}</td><td class="n">${P(b.pred)}</td><td class="n ${b.actual>=b.pred?"up":"down"}">${P(b.actual)}</td></tr>`).join("")}</tbody></table>
     ${rs.trust?`<div class="cmt" style="margin-top:10px">Güven katsayısı ×${rs.trust.toFixed(2)}: Tüccar, Kâhin'in olasılıklarını bununla düzeltiyor.</div>`:""}`;
   let s=0;drawLine($("chart"),[0,...t.map(x=>s+=x.pnl)],"İşlemler kapandıkça grafik burada oluşacak")}
@@ -542,9 +547,11 @@ let scSym=null;
 async function showScen(sym){scSym=sym;try{const o=await api("/api/oracle?sym="+sym);if(o.error){$("scBody").innerHTML=`<div class="empty">${esc(o.error)}</div>`;return}
   $("scTitle").textContent=`${o.symbol} · ${o.n.toLocaleString("tr-TR")} senaryo`;$("scMeta").textContent=`${o.horizon} dk ileri · ${o.model_days} günlük geçmiş · ${hm(o.time)}`;
   $("scBody").innerHTML=`<div class="sim3"><div><small>Hedefe gider</small><b class="up">${P(o.p_target)}</b></div><div><small>Stopa gider</small><b class="down">${P(o.p_stop)}</b></div><div><small>İkisi de değil</small><b>${P(o.p_neither)}</b></div><div><small>Beklenen</small><b class="${cls(o.ev)}">${pct(o.ev)}</b></div></div>
-   <div style="font-size:12px;color:var(--mu);margin-bottom:6px">Fiyat ${money(o.price)} · stop ${money(o.stop)} · hedef ${money(o.target)}</div>
+   <div style="font-size:12px;color:var(--mu);margin-bottom:6px">Seçilen yön: <b style="color:${o.side==="short"?"var(--r)":"var(--g)"}">${o.side==="short"?"SELL (açığa sat · düşerse kazanır)":"BUY (al · yükselirse kazanır)"}</b> · fiyat ${money(o.price)} · stop ${money(o.stop)} · hedef ${money(o.target)}</div>
+   <table class="alts"><thead><tr><th>Yön</th><th>Hedefe</th><th>Stopa</th><th>Beklenen</th><th></th></tr></thead><tbody>${(o.alts||[]).map(a=>`<tr class="${a.side===o.side?"sel":""}"><td><span class="sd ${a.side}">${a.side==="short"?"SELL":"BUY"}</span></td><td class="n up">${P(a.p_target)}</td><td class="n down">${P(a.p_stop)}</td><td class="n ${cls(a.ev)}">${pct(a.ev)}</td><td class="n">${a.candidate?"aday":"—"}</td></tr>`).join("")}</tbody></table>
+   <div style="font-size:11.5px;color:var(--mu2);margin:4px 0 8px">Aşağıdaki liste fiyatın ${o.horizon} dakika sonra nerede olacağı:</div>
    ${o.buckets.map((b,i)=>`<div class="bk-row ${/düşer/.test(b.name)?"dn":/yatay/.test(b.name)?"fl":""}"><span class="rk2">${i+1}.</span><div><div style="margin-bottom:5px">${esc(b.name)}</div><div class="bar"><i style="width:${b.p*100}%"></i></div></div><span class="p">${(b.p*100).toFixed(1)}%</span></div>`).join("")}
-   <div style="font-size:12px;color:${o.candidate?"var(--g)":"var(--mu)"};margin-top:10px">${o.candidate?"Sıralayıcı: AL ADAYI":"Sıralayıcı: beklemede · "+esc(o.reasons.join(", "))}</div>`}catch(e){}}
+   <div style="font-size:12px;color:${o.candidate?(o.side==="short"?"var(--r)":"var(--g)"):"var(--mu)"};margin-top:10px">${o.candidate?"Sıralayıcı: "+(o.side==="short"?"SELL ADAYI":"BUY ADAYI"):"Sıralayıcı: beklemede · "+esc(o.reasons.join(", "))}</div>`}catch(e){}}
 function renderAll(){renderTop();renderAgents();renderPositions();renderFeed();
   $("rkMeta").textContent=`${(V.ranking||[]).filter(o=>o.candidate).length} aday · ${(V.ranking||[]).length} hisse`;
   $("rkMini").innerHTML=rkRows(V.ranking||[],12);bindRk($("rkMini"));
@@ -564,10 +571,10 @@ let filled=false;
 async function poll(){try{V=await api("/api/state");S=V.settings;$("offline").style.display="none";if(!filled){fill();filled=true}events();renderAll()}catch(e){$("offline").style.display="flex"}}
 /* ---- ayarlar ---- */
 const F={sRisk:"riskPct",sMaxPos:"maxPos",sMinEV:"minEV",sDL:"maxDailyLossPct",sSims:"sims",sH:"horizon",sStopAtr:"stopAtr",sR:"rMult",sSpread:"spread",sCd:"cooldownMin",sStart:"startCash"};
-function fill(){for(const id in F)$(id).value=S[F[id]];$("sLev").value=String(+S.leverage);$("sMinProb").value=Math.round(S.minProb*100);
+function fill(){for(const id in F)$(id).value=S[F[id]];$("sLev").value=String(+S.leverage);$("sSides").value=S.sides||"both";$("sMinProb").value=Math.round(S.minProb*100);
   $("sNB").value=S.noEntriesBefore;$("sNA").value=S.noEntriesAfter;$("sFlat").value=S.flatBy;$("sWatch").value=(S.watchlist||[]).join(" ")}
 $("btnSave").onclick=async()=>{const o={};for(const id in F){const v=parseFloat($(id).value);if(!isNaN(v))o[F[id]]=v}
-  o.leverage=+$("sLev").value;o.minProb=(+$("sMinProb").value||50)/100;o.noEntriesBefore=$("sNB").value;o.noEntriesAfter=$("sNA").value;o.flatBy=$("sFlat").value;
+  o.leverage=+$("sLev").value;o.sides=$("sSides").value;o.minProb=(+$("sMinProb").value||50)/100;o.noEntriesBefore=$("sNB").value;o.noEntriesAfter=$("sNA").value;o.flatBy=$("sFlat").value;
   o.watchlist=$("sWatch").value.toUpperCase().replace(/,/g," ").split(/\s+/).filter(Boolean);
   try{await api("/api/settings",o);toast("Kaydedildi");filled=false;poll()}catch(e){toast("Kaydedilemedi")}};
 $("btnRp").onclick=async()=>{await api("/api/replay");toast("Gece provası başladı, birkaç dakika sürer")};

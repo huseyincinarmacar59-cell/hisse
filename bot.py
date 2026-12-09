@@ -40,6 +40,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 
 DEFAULTS = {
     "leverage": 1.0,          # 1 = kaldıraçsız
+    "sides": "both",          # both = buy + sell (açığa satış) · long = sadece buy · short = sadece sell
     "riskPct": 0.5,           # stopta kaybedilecek para = özsermayenin %'si
     "maxPos": 8,
     "minProb": 0.50,          # hedefe gitme olasılığı (Denetçi düzeltmesiyle) en az
@@ -61,6 +62,7 @@ DEFAULTS = {
 NUM_KEYS = ["leverage", "riskPct", "maxPos", "minProb", "minEV", "horizon", "sims", "stopAtr", "rMult", "spread",
             "cooldownMin", "maxDailyLossPct", "startCash"]
 STR_KEYS = ["noEntriesBefore", "noEntriesAfter", "flatBy"]
+SIDES = {"both": ("long", "short"), "long": ("long",), "short": ("short",)}
 LIMITS = {"leverage": (1, 5), "riskPct": (0.05, 5), "maxPos": (1, 30), "minProb": (0.3, 0.9), "minEV": (-1, 2),
           "horizon": (5, 120), "sims": (500, 5000), "stopAtr": (0.5, 10), "rMult": (0.5, 5), "spread": (0, 1),
           "cooldownMin": (0, 240), "maxDailyLossPct": (0, 50), "startCash": (1000, 10_000_000)}
@@ -175,6 +177,12 @@ def gozcu():
                 except Exception as e:
                     state["error"] = str(e); continue
                 bars = A.bars_from_chart(d)
+                if len(bars) < 40:
+                    # piyasa kapalı / yeni açıldı: son tam seansın mumlarıyla devam et
+                    h = history(sym)
+                    if h:
+                        last = h[-1]["day"]
+                        bars = [b for b in h if b["day"] == last] + bars
                 wm = A.watch_metrics(bars, d["price"])
                 with lock:
                     if state["market_open"] is False and d["open"]:
@@ -225,27 +233,34 @@ def kahin_run(sym):
     if len(rr) >= 15:
         sd = math.sqrt(sum(r * r for r in rr) / len(rr))
         vol_scale = max(0.6, min(2.0, sd / model["sd"])) if model["sd"] else 1.0
-    stop, target = A.plan_trade(price, w["m"]["atr"], float(cfg["stopAtr"]), float(cfg["rMult"]))
-    sim = A.simulate(model, recent, price, stop, target, int(cfg["horizon"]), int(cfg["sims"]), vol_scale)
-    buckets = A.scenario_buckets(sim.pop("finals"), price)
     trust = current_trust()
-    p_adj = sim["p_target"] * (trust or 1.0)
     cost = 2 * float(cfg["spread"])
-    ev = sim["exp_ret"] - cost
     news = news_for(sym)
-    reasons = []
-    if p_adj < float(cfg["minProb"]):
-        reasons.append("olasılık düşük")
-    if ev < float(cfg["minEV"]):
-        reasons.append("beklenen getiri düşük")
-    if sim["p_target"] <= sim["p_stop"]:
-        reasons.append("stop ihtimali daha yüksek")
-    if news <= -2:
-        reasons.append("olumsuz haber")
-    return {"symbol": sym, "price": price, "stop": stop, "target": target, **sim, "ev": ev, "p_adj": p_adj,
-            "buckets": buckets, "model_days": model["days"], "vol_scale": vol_scale, "news": news,
-            "candidate": not reasons, "reasons": reasons, "time": now_ms(),
-            "score": ev * (0.5 + p_adj)}
+    buckets, opts = None, []
+    for side in SIDES.get(cfg.get("sides", "both"), ("long", "short")):
+        stop, target = A.plan_trade(price, w["m"]["atr"], float(cfg["stopAtr"]), float(cfg["rMult"]), side=side)
+        sim = A.simulate(model, recent, price, stop, target, int(cfg["horizon"]), int(cfg["sims"]), vol_scale, side=side)
+        fin = sim.pop("finals")
+        if buckets is None:
+            buckets = A.scenario_buckets(fin, price)
+        p_adj = sim["p_target"] * (trust or 1.0)
+        ev = sim["exp_ret"] - cost
+        reasons = []
+        if p_adj < float(cfg["minProb"]):
+            reasons.append("olasılık düşük")
+        if ev < float(cfg["minEV"]):
+            reasons.append("beklenen getiri düşük")
+        if sim["p_target"] <= sim["p_stop"]:
+            reasons.append("stop ihtimali daha yüksek")
+        if (news <= -2 and side == "long") or (news >= 2 and side == "short"):
+            reasons.append("haber ters yönde")
+        opts.append({"stop": stop, "target": target, **sim, "ev": ev, "p_adj": p_adj, "candidate": not reasons,
+                     "reasons": reasons, "score": ev * (0.5 + p_adj)})
+    opts.sort(key=lambda o: (o["candidate"], o["score"]), reverse=True)
+    best = opts[0]
+    alt = [{k: o[k] for k in ("side", "p_target", "p_stop", "p_neither", "ev", "candidate", "stop", "target")} for o in opts]
+    return {"symbol": sym, "price": price, **best, "alts": alt, "buckets": buckets, "model_days": model["days"],
+            "vol_scale": vol_scale, "news": news, "time": now_ms()}
 
 
 def kahin():
@@ -268,12 +283,12 @@ def kahin():
                 with lock:
                     state["oracle"][sym] = res
                 top = res["buckets"][0]
-                agent("Kâhin", f"{sym}: en olası senaryo \"{top['name']}\" (%{top['p'] * 100:.0f}) · "
+                agent("Kâhin", f"{sym}: en olası senaryo \"{top['name']}\" (%{top['p'] * 100:.0f}) · {'SELL' if res['side'] == 'short' else 'BUY'} · "
                       f"hedef %{res['p_target'] * 100:.0f} / stop %{res['p_stop'] * 100:.0f} · {(time.time() - t0) * 1000:.0f} ms",
                       f"{len(state['oracle'])} hisse")
                 ranked = ranking()
                 c = [r for r in ranked if r["candidate"]]
-                agent("Sıralayıcı", (f"1. {c[0]['symbol']} (getiri %{c[0]['ev']:+.2f}, hedef %{c[0]['p_adj'] * 100:.0f})"
+                agent("Sıralayıcı", (f"1. {c[0]['symbol']} {'SELL' if c[0]['side'] == 'short' else 'BUY'} (getiri %{c[0]['ev']:+.2f}, hedef %{c[0]['p_adj'] * 100:.0f})"
                                      if c else "şu an eşiği geçen fırsat yok") + f" · {len(ranked)} hisse sıralandı",
                       f"{len(c)} aday")
             else:
@@ -359,7 +374,7 @@ def equity_now():
     eq, gross = wallet["cash"], 0.0
     for sym, p in wallet["positions"].items():
         px = (state["watch"].get(sym) or {}).get("price", p["entry"])
-        eq += p["qty"] * px
+        eq += (-1 if p.get("side") == "short" else 1) * p["qty"] * px   # açığa satış: hisse borcu
         gross += p["qty"] * px
     return eq, gross
 
@@ -393,19 +408,23 @@ def buy(o):
     if qty * price < 50:
         state["risk_note"] = f"{sym}: alım gücü yetmiyor"
         return
-    fill = price * (1 + float(cfg["spread"]) / 100)
+    side = o.get("side", "long")
+    short = side == "short"
+    sp = float(cfg["spread"]) / 100
+    fill = price * (1 - sp) if short else price * (1 + sp)      # açığa satış alıcı fiyatından satılır
     rec = [t for t in wallet["trades"] if t["symbol"] == sym][-5:]
     crit = A.critique(sym, o, (state["watch"].get(sym) or {}).get("m"), o["news"], current_trust(),
-                      A.minutes(A.et_now()), lev, rec)
+                      A.minutes(A.et_now()), lev, rec, side)
     with lock:
-        wallet["cash"] -= qty * fill
-        wallet["positions"][sym] = {"qty": qty, "entry": fill, "stop": o["stop"], "target": o["target"],
+        wallet["cash"] += qty * fill if short else -qty * fill   # açığa satışta satış parası girer, hisse borcu oluşur
+        wallet["positions"][sym] = {"side": side, "qty": qty, "entry": fill, "stop": o["stop"], "target": o["target"],
                                     "opened": now_ms(), "horizon": int(cfg["horizon"]), "p_target": o["p_target"],
                                     "p_stop": o["p_stop"], "p_adj": o["p_adj"], "exp_ret": o["ev"],
                                     "scenario": o["buckets"][0]["name"], "critique": crit, "lev": lev}
-    feed("Tüccar", "buy", f"ALDI {sym} · {qty:.2f} adet @ ${fill:.2f} · stop ${o['stop']:.2f} · hedef ${o['target']:.2f}",
-         {"symbol": sym, "p_target": o["p_target"], "p_stop": o["p_stop"], "ev": o["ev"], "critique": crit})
-    agent("Tüccar", f"{sym} aldı: ${qty * fill:,.0f} · hedef %{o['p_adj'] * 100:.0f} ihtimal", f"{len(wallet['positions'])} açık")
+    verb = "SELL · AÇIĞA SATTI" if short else "BUY · ALDI"
+    feed("Tüccar", "buy", f"{verb} {sym} · {qty:.2f} adet @ ${fill:.2f} · stop ${o['stop']:.2f} · hedef ${o['target']:.2f}",
+         {"symbol": sym, "side": side, "p_target": o["p_target"], "p_stop": o["p_stop"], "ev": o["ev"], "critique": crit})
+    agent("Tüccar", f"{sym} {'açığa sattı (SELL)' if short else 'aldı (BUY)'}: ${qty * fill:,.0f} · hedef %{o['p_adj'] * 100:.0f} ihtimal", f"{len(wallet['positions'])} açık")
     agent("Eleştirmen", f"{sym}: {crit['verdict']} · {len(crit['pro'])} lehine, {len(crit['con'])} aleyhine")
     save_wallet()
 
@@ -414,15 +433,18 @@ def sell(sym, reason, price):
     p = wallet["positions"].get(sym)
     if not p:
         return
-    ex = price * (1 - float(cfg["spread"]) / 100)
-    pnl = (ex - p["entry"]) * p["qty"]
-    tr = {"symbol": sym, "buyTime": p["opened"], "sellTime": now_ms(), "entry": p["entry"], "exit": ex, "qty": p["qty"],
-          "pnl": pnl, "pnlPct": (ex - p["entry"]) / p["entry"] * 100, "reason": reason, "p_target": p["p_target"],
+    short = p.get("side") == "short"
+    sp = float(cfg["spread"]) / 100
+    ex = price * (1 + sp) if short else price * (1 - sp)      # açığa satışı kapatmak = satıcı fiyatından geri almak
+    pnl = ((p["entry"] - ex) if short else (ex - p["entry"])) * p["qty"]
+    tr = {"symbol": sym, "side": p.get("side", "long"), "buyTime": p["opened"], "sellTime": now_ms(), "entry": p["entry"],
+          "exit": ex, "qty": p["qty"], "pnl": pnl,
+          "pnlPct": ((p["entry"] - ex) if short else (ex - p["entry"])) / p["entry"] * 100, "reason": reason, "p_target": p["p_target"],
           "p_stop": p["p_stop"], "p_adj": p.get("p_adj", p["p_target"]), "exp_ret": p["exp_ret"],
           "scenario": p.get("scenario", ""), "verdict": p["critique"]["verdict"], "lev": p.get("lev", 1)}
     tr["judge"] = A.judge(tr)
     with lock:
-        wallet["cash"] += p["qty"] * ex
+        wallet["cash"] += -p["qty"] * ex if short else p["qty"] * ex
         del wallet["positions"][sym]
         wallet["trades"].append(tr)
         state["cooldown"][sym] = time.time() + float(cfg["cooldownMin"]) * 60
@@ -437,9 +459,10 @@ def sell(sym, reason, price):
         c = "Kaldıraçlı zarar sınırı aşıldı, sistem pozisyonu zorla kapattı."
     else:
         c = "Gün sonu: gece pozisyon taşınmaz."
-    feed("Tüccar", "sell", f"SATTI {sym} · {reason} · ${pnl:+.2f} (%{tr['pnlPct']:+.2f})",
+    verb = "GERİ ALDI (short kapandı)" if short else "SATTI"
+    feed("Tüccar", "sell", f"{verb} {sym} · {reason} · ${pnl:+.2f} (%{tr['pnlPct']:+.2f})",
          {"symbol": sym, "pnl": pnl, "comment": c, "judge": tr["judge"]})
-    agent("Tüccar", f"{sym} sattı: {reason} ${pnl:+.2f}", f"{len(wallet['positions'])} açık")
+    agent("Tüccar", f"{sym} {'geri aldı' if short else 'sattı'}: {reason} ${pnl:+.2f}", f"{len(wallet['positions'])} açık")
     agent("Eleştirmen", f"{sym} satışı: {c}")
     lost = -sum(t["pnl"] for t in today_trades())
     lim = float(cfg["startCash"]) * float(cfg["maxDailyLossPct"]) / 100
@@ -461,9 +484,10 @@ def manage():
         if not w or now_ms() - w["time"] > 60000:
             continue
         px = w["price"]
-        if px <= p["stop"]:
+        short = p.get("side") == "short"
+        if (px >= p["stop"]) if short else (px <= p["stop"]):
             sell(sym, "STOP", px)
-        elif px >= p["target"]:
+        elif (px <= p["target"]) if short else (px >= p["target"]):
             sell(sym, "HEDEF", px)
         elif flat:
             sell(sym, "GÜN SONU", px)
@@ -528,7 +552,7 @@ def run_replay(force=False):
             agent("Denetçi", f"Gece provası: {sym} geçmiş günlerde tekrar oynatılıyor ({i + 1}/{len(syms)})", busy=True)
             try:
                 bars = history(sym)
-                for x in A.replay_symbol(bars, cfg):
+                for x in A.replay_symbol(bars, cfg, sides=SIDES.get(cfg.get("sides", "both"), ("long", "short"))):
                     x["symbol"] = sym
                     samples.append(x)
             except Exception as e:
@@ -591,8 +615,9 @@ def snapshot():
         for sym, p in wallet["positions"].items():
             px = (state["watch"].get(sym) or {}).get("price", p["entry"])
             pos.append({**{k: v for k, v in p.items()}, "symbol": sym, "price": px,
-                        "pl": (px * (1 - float(cfg["spread"]) / 100) - p["entry"]) * p["qty"],
-                        "plpc": (px / p["entry"] - 1) * 100})
+                        "pl": ((p["entry"] - px * (1 + float(cfg["spread"]) / 100)) if p.get("side") == "short"
+                               else (px * (1 - float(cfg["spread"]) / 100) - p["entry"])) * p["qty"],
+                        "plpc": (px / p["entry"] - 1) * 100 * (-1 if p.get("side") == "short" else 1)})
         ranked = [{k: v for k, v in r.items() if k != "buckets"} | {"top": r["buckets"][0]} for r in ranking()[:30]]
         tt = today_trades()
         now_et = A.et_now()
@@ -662,6 +687,8 @@ class Handler(BaseHTTPRequestHandler):
             for k in STR_KEYS:
                 if k in body and A.hhmm(body[k], None) is not None:
                     cfg[k] = str(body[k]).strip()
+            if body.get("sides") in SIDES:
+                cfg["sides"] = body["sides"]
             if "watchlist" in body:
                 v = body["watchlist"]
                 v = v.replace(",", " ").split() if isinstance(v, str) else v
